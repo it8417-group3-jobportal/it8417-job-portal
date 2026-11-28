@@ -1,0 +1,11 @@
+streamlit>=1.50
+psycopg[binary]>=3.2
+pgvector>=0.3
+databricks-sql-connector>=3.5
+pymongo>=4.8
+dnspython>=2.6
+pandas>=2.2
+# Turns text into 384-number vectors (all-MiniLM-L6-v2) for the semantic job search.
+# Large download (about 1 GB with PyTorch); the model itself is downloaded on first use.
+sentence-transformers>=3.0
+pytest>=8.0

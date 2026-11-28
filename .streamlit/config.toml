@@ -1,0 +1,34 @@
+# Colours (60 / 30 / 10): light Powder Blue page, Raven Black frame and cards, Poppy Red accents.
+# The same colours are used in app/style.css.
+[theme]
+base = "light"
+primaryColor = "#DC343B"                 # Poppy Red: buttons, selected items, highlights
+backgroundColor = "#E9F5F8"              # light Powder Blue: the page
+secondaryBackgroundColor = "#F6FBFC"     # inputs and widgets
+textColor = "#15171C"                    # Raven Black
+borderColor = "#C9E4EB"
+showWidgetBorder = true
+linkColor = "#B8262D"
+baseRadius = "0.7rem"
+buttonRadius = "0.6rem"
+metricValueFontWeight = 700
+dataframeHeaderBackgroundColor = "#15171C"
+dataframeHeaderTextColor = "#E9F5F8"
+dataframeBorderColor = "#D6ECF1"
+chartCategoricalColors = ["#15171C", "#DC343B", "#4E9BAD", "#8A93A0", "#B0E0E6", "#F28B90"]
+
+[theme.sidebar]
+backgroundColor = "#15171C"              # Raven Black side menu
+secondaryBackgroundColor = "#23262E"
+textColor = "#DCEFF3"
+primaryColor = "#DC343B"
+borderColor = "#2E323C"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+
+[server]
+headless = true
