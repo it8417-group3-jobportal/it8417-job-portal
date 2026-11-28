@@ -1,0 +1,242 @@
+/* Look of the dashboard. Colours (60 / 30 / 10): light Powder Blue page, Raven Black frame and
+   cards, Poppy Red accents. The same colours are set in .streamlit/config.toml. */
+:root {
+    --raven: #15171C;
+    --raven-2: #262A33;
+    --powder: #B0E0E6;
+    --powder-page: #E9F5F8;
+    --poppy: #DC343B;
+    --poppy-dark: #B8262D;
+    --card: #FFFFFF;
+    --line: #CFE7ED;
+    --muted: #5B6472;
+}
+
+/* ---------------------------------------------------------------- page frame */
+[data-testid="stHeader"] { background: transparent; }
+.block-container { padding-top: 1.4rem; padding-bottom: 3rem; max-width: 1500px; }
+h1, h2, h3, h4 { letter-spacing: -0.01em; }
+
+/* ---------------------------------------------------------------- page header (glossy black) */
+.st-key-hero {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--raven) 0%, var(--raven-2) 100%);
+    border-left: 6px solid var(--poppy);
+    border-radius: 18px;
+    padding: 1.25rem 1.6rem 1.15rem 1.6rem;
+    box-shadow: 0 14px 30px rgba(21, 23, 28, 0.22);
+    gap: 0.5rem;
+}
+.st-key-hero > div, [class*="st-key-card_"] > div { flex-shrink: 0; }
+.st-key-hero::before {                      /* the gloss */
+    content: "";
+    position: absolute;
+    inset: 0 0 52% 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0));
+    pointer-events: none;
+}
+.st-key-hero h1 { color: #FFFFFF; font-size: 2rem; font-weight: 700; padding-top: 0.1rem; line-height: 1.2; }
+.st-key-hero h1 span[role="img"] { color: var(--poppy); font-size: 2.1rem; vertical-align: -0.32rem; margin-right: 0.2rem; }
+.st-key-hero p { color: #CFE9EF; font-size: 1.02rem; }
+.hero-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.25rem; }
+.hero-chip {
+    color: #E9F5F8;
+    background: rgba(176, 224, 230, 0.12);
+    border: 1px solid rgba(176, 224, 230, 0.35);
+    border-radius: 999px;
+    padding: 0.18rem 0.75rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+.hero-chip.accent { background: var(--poppy); border-color: var(--poppy); color: #FFFFFF; }
+
+/* ---------------------------------------------------------------- white cards for each section */
+[class*="st-key-card_"] {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 1.05rem 1.25rem 1.15rem 1.25rem;
+    box-shadow: 0 4px 16px rgba(21, 23, 28, 0.06);
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+[class*="st-key-card_"]:hover { box-shadow: 0 10px 26px rgba(21, 23, 28, 0.10); }
+[class*="st-key-card_role_"] { min-height: 16.5rem; }
+[class*="st-key-card_role_"] > div:last-child { margin-top: auto; }
+[class*="st-key-card_"] [data-testid="stPageLink"] a { padding-left: 0; }
+[class*="st-key-card_"] [data-testid="stPageLink"] p { color: var(--poppy-dark); font-weight: 600; }
+[class*="st-key-card_"] [data-testid="stPageLink"] [data-testid="stIconMaterial"] { color: var(--poppy-dark); }
+[class*="st-key-card_"] h3 { font-size: 1.2rem; font-weight: 700; padding-top: 0.15rem; }
+[class*="st-key-card_"] h3 span[role="img"] {
+    color: #FFFFFF;
+    background: var(--raven);
+    border-radius: 9px;
+    padding: 0.28rem;
+    font-size: 1.15rem;
+    margin-right: 0.15rem;
+    vertical-align: -0.2rem;
+}
+.section-tag {
+    float: right;
+    color: var(--poppy-dark);
+    background: #FDECEC;
+    border: 1px solid #F6C4C6;
+    border-radius: 999px;
+    padding: 0.1rem 0.6rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------------- KPI widgets (glossy black) */
+[data-testid="stMetric"] {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(160deg, var(--raven-2) 0%, var(--raven) 65%);
+    border: 1px solid #2E323C;
+    border-radius: 14px;
+    padding: 0.85rem 1.05rem 0.8rem 1.05rem;
+    box-shadow: 0 10px 22px rgba(21, 23, 28, 0.20);
+}
+[data-testid="stMetric"]::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 55% 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0));
+    pointer-events: none;
+}
+[data-testid="stMetric"]::after {          /* small red accent line */
+    content: "";
+    position: absolute;
+    left: 1.05rem;
+    bottom: 0;
+    width: 2.2rem;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--poppy);
+}
+[data-testid="stMetricLabel"] p { color: var(--powder); font-weight: 600; font-size: 0.9rem; }
+[data-testid="stMetricLabel"] span[role="img"] { color: var(--poppy); margin-right: 0.15rem; }
+[data-testid="stMetricValue"] { color: #FFFFFF; }
+
+/* ---------------------------------------------------------------- radio buttons as pill switches */
+[data-testid="stMain"] [data-testid="stRadioGroup"] { gap: 0.4rem; flex-wrap: wrap; }
+[data-testid="stMain"] [data-testid="stRadioOption"] {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.3rem 0.95rem;
+    margin: 0;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+[data-testid="stMain"] [data-testid="stRadioOption"]:hover { border-color: var(--raven); }
+[data-testid="stMain"] [data-testid="stRadioOption"] > div > div:first-child { display: none; }
+[data-testid="stMain"] [data-testid="stRadioOption"][data-selected="true"] {
+    background: var(--raven);
+    border-color: var(--raven);
+    box-shadow: 0 4px 10px rgba(21, 23, 28, 0.18);
+}
+[data-testid="stMain"] [data-testid="stRadioOption"][data-selected="true"] p { color: #FFFFFF; font-weight: 600; }
+
+/* ---------------------------------------------------------------- buttons */
+[data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"] {
+    background: linear-gradient(180deg, #E5474E 0%, var(--poppy) 55%, #C92D34 100%);
+    border: 1px solid #C92D34;
+    box-shadow: 0 6px 14px rgba(220, 52, 59, 0.28);
+    font-weight: 600;
+}
+[data-testid="stBaseButton-primary"]:hover, [data-testid="stBaseButton-primaryFormSubmit"]:hover {
+    background: linear-gradient(180deg, #D93B42 0%, var(--poppy-dark) 100%);
+}
+[data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-secondaryFormSubmit"] { font-weight: 600; }
+
+/* ---------------------------------------------------------------- forms, expanders, tables */
+[data-testid="stForm"] { background: #F7FCFD; border: 1px solid var(--line); border-radius: 14px; }
+[data-testid="stExpander"] details { border-color: var(--line); border-radius: 12px; background: #F7FCFD; }
+[data-testid="stDataFrame"] { border-radius: 10px; }
+[data-testid="stCaptionContainer"] { color: var(--muted); }
+
+/* ---------------------------------------------------------------- side menu */
+[data-testid="stSidebarUserContent"] { padding-top: 0.6rem; }
+.st-key-brand { padding: 0.2rem 0 0.9rem 0; border-bottom: 1px solid #2E323C; margin-bottom: 0.4rem; }
+.brand { display: flex; align-items: center; gap: 0.75rem; }
+.brand-tile {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 12px;
+    background: linear-gradient(160deg, #E5474E, var(--poppy-dark));
+    box-shadow: 0 6px 16px rgba(220, 52, 59, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.brand-icon, .chip-icon {
+    font-family: "Material Symbols Rounded";
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    direction: ltr;
+    -webkit-font-feature-settings: "liga";
+    font-feature-settings: "liga";
+}
+.brand-icon { color: #FFFFFF; font-size: 1.45rem; }
+.brand-name { color: #FFFFFF; font-size: 1.22rem; font-weight: 700; line-height: 1.1; }
+.brand-sub { color: #9FB8BF; font-size: 0.8rem; margin-top: 0.15rem; }
+.menu-section {
+    color: #7E8A96;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    margin: 0.9rem 0 0.15rem 0.35rem;
+}
+[data-testid="stSidebar"] [data-testid="stPageLink"] a { border-radius: 10px; padding: 0.38rem 0.6rem; }
+[data-testid="stSidebar"] [data-testid="stPageLink"] a:hover { background: #23262E; }
+.st-key-menu_active [data-testid="stPageLink"] a { background: #262A33; box-shadow: inset 3px 0 0 var(--poppy); }
+.st-key-menu_active [data-testid="stPageLink"] p { color: #FFFFFF; font-weight: 700; }
+[data-testid="stSidebar"] [data-testid="stPageLink"] [data-testid="stIconMaterial"] { color: var(--powder); }
+.st-key-menu_active [data-testid="stPageLink"] [data-testid="stIconMaterial"] { color: var(--poppy); }
+.st-key-connections {
+    margin-top: 1.2rem;
+    padding: 0.8rem 0.85rem;
+    border: 1px solid #2E323C;
+    border-radius: 12px;
+    background: #1B1E24;
+}
+.conn-title { color: #FFFFFF; font-weight: 700; font-size: 0.9rem; margin-bottom: 0.35rem; }
+.conn-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; color: #DCEFF3; padding: 0.18rem 0; }
+.conn-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; margin-right: 0.45rem; }
+.conn-dot.ok { background: #4ADE80; box-shadow: 0 0 6px rgba(74, 222, 128, 0.7); }
+.conn-dot.down { background: var(--poppy); box-shadow: 0 0 6px rgba(220, 52, 59, 0.7); }
+.conn-ms { color: #8FA3AA; font-size: 0.78rem; }
+
+/* ---------------------------------------------------------------- profile header and footer */
+.profile-head { display: flex; align-items: center; gap: 0.9rem; margin: 0.2rem 0 0.3rem 0; }
+.avatar {
+    width: 3.2rem;
+    height: 3.2rem;
+    border-radius: 50%;
+    background: linear-gradient(160deg, var(--raven-2), var(--raven));
+    color: var(--powder);
+    font-weight: 700;
+    font-size: 1.15rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px var(--poppy);
+}
+.profile-name { font-size: 1.25rem; font-weight: 700; color: var(--raven); }
+.profile-sub { font-size: 0.88rem; color: var(--muted); }
+.page-footer {
+    margin-top: 2.2rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.8rem;
+}
