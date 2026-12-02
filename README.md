@@ -21,6 +21,7 @@ using four database roles and shows everything in one live Streamlit dashboard.
 |---|---|
 | Home | see one headline number per database, the four roles and whether each platform is connected |
 | Operational | browse and compare both PostgreSQL schemas, add, change and delete an application, add and delete a partner-board submission |
+| Warehouse | run **Sync now** (it brings in new, changed and deleted rows), see the charts, filter by source, drill down by job category |
 
 ## Tutor access
 
@@ -75,6 +76,20 @@ python vector\embed_jobs.py
 The first run downloads the embedding model (about 90 MB). `vector\02_similarity_search.sql`
 finds the jobs closest to one job, joined back to the job and company tables.
 
+## Build the warehouse
+
+```
+python vector\match_vacancies.py
+python tools\run_sql.py databricks\00_create_audit_log.sql
+python databricks\run_etl.py --setup
+```
+
+`match_vacancies.py` finds the partner vacancies that are the same job as an agency posting.
+`run_etl.py --setup` creates the star schema and loads everything. After that,
+`python databricks\run_etl.py` or the **Sync now** button on the Warehouse page copies only new,
+changed and deleted rows. `databricks\04_analytical_queries.sql` has the analytical queries for
+the Databricks SQL Editor.
+
 ## Tests
 
 ```
@@ -90,7 +105,8 @@ Home.py        dashboard start page
 app_pages/     one file per dashboard page (Home.py builds the side menu)
 app/           database connections and queries used by the pages
 sql/           PostgreSQL scripts: schemas, sample data, views, CRUD
-vector/        pgvector scripts: job embeddings and similarity search
+vector/        pgvector scripts: embeddings, similarity search, vacancy matching
+databricks/    warehouse scripts: staging, star schema, analytical queries, ETL runner
 tools/         connection check and SQL runner
 tests/         automated tests
 ```
