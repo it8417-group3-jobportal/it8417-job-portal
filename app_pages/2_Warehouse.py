@@ -1,0 +1,149 @@
+"""
+Warehouse page: the Databricks star schema.
+
+    * Sync now        runs the PostgreSQL -> Databricks ETL and shows the state before and after
+    * source filter   agency only / partner board only / combined, for every chart and table
+    * charts          applications by channel and by month
+    * drill-down      pick a job category to see its jobs
+    * data quality    row counts before and after each cleaning step
+"""
+import altair as alt
+import streamlit as st
+
+from app import etl, ui
+from app import warehouse as wh
+
+ui.page_setup("Warehouse", ":material/analytics:")
+ui.hero("Analytical warehouse",
+        "Databricks: both operational schemas cleaned and merged into one star schema. Sync now copies only "
+        "what changed since the last run.",
+        ":material/analytics:",
+        chips=["Databricks SQL warehouse", "fact_application + 4 dimensions", "watermark ETL"])
+
+if not (ui.available("databricks") and ui.available("supabase")):
+    ui.not_available("databricks" if not ui.available("databricks") else "supabase")
+    ui.page_end()
+    st.stop()
+
+
+@st.cache_data(ttl=300, show_spinner="Reading the warehouse ...")
+def read(function_name, *args):
+    return getattr(wh, function_name)(*args)
+
+
+@st.cache_data(ttl=300, show_spinner="Comparing PostgreSQL with the warehouse ...")
+def sync_state():
+    return etl.state()
+
+
+# ------------------------------------------------------------------------------- Sync now
+with ui.card("sync"):
+    ui.section("Sync now", ":material/sync:",
+               "Copies new and changed applications and submissions from PostgreSQL (watermark), copies changed "
+               "small tables, then rebuilds staging and refreshes the star schema.", tag="flow 1")
+    try:
+        now = sync_state()
+        last = st.session_state.get("last_sync")
+        before = last["before"] if last and last["before"] else None
+
+        def change(key):
+            """The difference made by the last Sync now, shown under the number (None = no arrow)."""
+            return (now[key] - before[key]) or None if before else None
+
+        a, b, c, d = st.columns(4)
+        a.metric(":material/send: PostgreSQL applications", ui.num(now["pg_applications"]))
+        b.metric(":material/assignment: PostgreSQL submissions", ui.num(now["pg_submissions"]))
+        c.metric(":material/table_rows: Rows in fact_application", ui.num(now["fact_rows"]),
+                 delta=change("fact_rows"), help="The arrow shows what the last Sync now changed.")
+        d.metric(":material/pending_actions: Changed rows waiting", ui.num(now["waiting"]),
+                 help="New, changed or deleted rows in PostgreSQL that the next Sync now will bring in.")
+        if now["unfinished"]:
+            st.warning("The last sync stopped before it finished (for example, the page was left while it ran). "
+                       "Press Sync now to finish it.", icon=":material/sync_problem:")
+    except Exception as exc:
+        ui.show_error(exc)
+        now = None
+
+    st.write("")
+    st.caption("A sync takes about a minute. Stay on this page until it has finished.")
+    if st.button("Sync now", type="primary", key="sync_now", icon=":material/sync:"):
+        before = now
+        with st.status("Running the ETL...", expanded=True) as box:
+            result = etl.run_sync(log=box.write)
+        st.cache_data.clear()
+        st.session_state["last_sync"] = {"result": result, "before": before, "after": sync_state()}
+        st.rerun()                                   # draw the page again with the new numbers
+
+    if "last_sync" in st.session_state:
+        last = st.session_state["last_sync"]
+        result = last["result"]
+        if result["status"] == "ok":
+            st.success(f"Last sync finished in {result['seconds']} s.", icon=":material/check_circle:")
+        else:
+            st.error(f"Last sync failed: {result['message']}", icon=":material/error:")
+        left, right = st.columns([3, 2], gap="medium")
+        with left, st.expander("Steps of the last sync", expanded=True, icon=":material/list_alt:"):
+            for step in result["steps"]:
+                st.write(step)
+        if last["before"] and last["after"]:
+            with right:
+                st.markdown("**Before and after the last sync**")
+                st.dataframe({
+                    "": ["Rows in fact_application", "agency rows", "partner-board rows", "changed rows waiting"],
+                    "before": [last["before"][k] for k in ("fact_rows", "fact_agency", "fact_partner", "waiting")],
+                    "after": [last["after"][k] for k in ("fact_rows", "fact_agency", "fact_partner", "waiting")],
+                }, hide_index=True, width="stretch")
+
+# ------------------------------------------------------------------------------- analysis
+st.write("")
+platform = st.radio("Show applications from", wh.PLATFORMS, horizontal=True, key="platform")
+try:
+    channels = read("by_channel", platform)
+    months = read("by_month", platform)
+    left, right = st.columns(2, gap="medium")
+    with left, ui.card("by_source"):
+        ui.section("Applications by source", ":material/bar_chart:",
+                   "Applications and hires per platform and channel (query Q1).", tag="Q1")
+        bars = alt.Chart(channels).mark_bar(cornerRadiusEnd=3).encode(
+            x=alt.X("applications:Q", title="applications"),
+            y=alt.Y("channel:N", sort="-x", title=None, axis=alt.Axis(labelLimit=260, labelOverlap=False)),
+            color=alt.Color("platform:N", legend=alt.Legend(orient="bottom", title=None)),
+            tooltip=["platform", "channel", "applications", "hires", "hire_rate_pct"])
+        st.altair_chart(bars.properties(height=440, background="transparent"), width="stretch")
+        with st.expander("Show the numbers", icon=":material/table:"):
+            st.dataframe(channels, hide_index=True, width="stretch")
+    with right, ui.card("by_month"):
+        ui.section("Applications per month", ":material/show_chart:",
+                   "How many applications each platform received every month (query Q2).", tag="Q2")
+        line = alt.Chart(months).mark_line(point=alt.OverlayMarkDef(size=36), strokeWidth=2.4).encode(
+            x=alt.X("month:T", title=None, axis=alt.Axis(format="%b %Y", labelAngle=0)),
+            y=alt.Y("applications:Q", title="applications"),
+            color=alt.Color("platform:N", legend=alt.Legend(orient="bottom", title=None)),
+            tooltip=[alt.Tooltip("month:T", format="%B %Y"), "platform", "applications"])
+        st.altair_chart(line.properties(height=440, background="transparent"), width="stretch")
+        with st.expander("Show the numbers", icon=":material/table:"):
+            st.dataframe(months, hide_index=True, width="stretch")
+
+    with ui.card("drill_down"):
+        ui.section("Drill down by job category", ":material/account_tree:",
+                   "Demand and hires per job category (query Q3). Pick a category to see its jobs and whether "
+                   "each one was advertised by the agency, the partner board or both.", tag="Q3")
+        categories = read("by_category", platform)
+        st.dataframe(categories, hide_index=True, width="stretch")
+        category = st.selectbox("Job category", categories["job_category"].tolist(), key="wh_category")
+        if category:
+            st.dataframe(read("jobs_in_category", category, platform), hide_index=True, width="stretch")
+
+    left, right = st.columns(2, gap="medium")
+    with left, ui.card("both_platforms"):
+        ui.section("Candidates on both platforms", ":material/group:",
+                   "People who applied on one platform or on both (query Q4).", tag="Q4")
+        st.dataframe(read("candidate_groups"), hide_index=True, width="stretch")
+    with right, ui.card("quality"):
+        ui.section("Data cleaning: rows before and after", ":material/cleaning_services:",
+                   "Each cleaning step in staging and how many rows it removed or merged.")
+        st.dataframe(read("quality"), hide_index=True, width="stretch")
+except Exception as exc:
+    ui.show_error(exc)
+
+ui.page_end()
