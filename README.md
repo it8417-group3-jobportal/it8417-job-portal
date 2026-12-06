@@ -23,6 +23,7 @@ using four database roles and shows everything in one live Streamlit dashboard.
 | Operational | browse and compare both PostgreSQL schemas, add, change and delete an application, add and delete a partner-board submission |
 | Warehouse | run **Sync now** (it brings in new, changed and deleted rows), see the charts, filter by source, drill down by job category |
 | Candidate Profiles | like a profile, add and remove endorsements and recruiter notes, see the best candidates for a job |
+| Job Search | search the jobs of both platforms by meaning, then see one job from all four databases |
 
 ## Tutor access
 
