@@ -22,6 +22,7 @@ using four database roles and shows everything in one live Streamlit dashboard.
 | Home | see one headline number per database, the four roles and whether each platform is connected |
 | Operational | browse and compare both PostgreSQL schemas, add, change and delete an application, add and delete a partner-board submission |
 | Warehouse | run **Sync now** (it brings in new, changed and deleted rows), see the charts, filter by source, drill down by job category |
+| Candidate Profiles | like a profile, add and remove endorsements and recruiter notes, see the best candidates for a job |
 
 ## Tutor access
 
@@ -90,6 +91,19 @@ python databricks\run_etl.py --setup
 changed and deleted rows. `databricks\04_analytical_queries.sql` has the analytical queries for
 the Databricks SQL Editor.
 
+## Build the MongoDB part
+
+```
+python mongodb\01_import_candidates.py
+python mongodb\02_extend_profiles.py
+python mongodb\03_create_indexes.py
+python mongodb\05_sync_back.py
+python vector\embed_candidates.py
+```
+
+`mongodb\04_crud_and_aggregation.js` has the CRUD and aggregation examples for mongosh or the
+Atlas shell (run `use jobportal` first). It removes what it adds, so the data stays the same.
+
 ## Tests
 
 ```
@@ -107,6 +121,7 @@ app/           database connections and queries used by the pages
 sql/           PostgreSQL scripts: schemas, sample data, views, CRUD
 vector/        pgvector scripts: embeddings, similarity search, vacancy matching
 databricks/    warehouse scripts: staging, star schema, analytical queries, ETL runner
+mongodb/       MongoDB scripts: import, extend, indexes, CRUD and aggregation, sync back
 tools/         connection check and SQL runner
 tests/         automated tests
 ```
