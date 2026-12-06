@@ -170,7 +170,9 @@ with ui.card("flows"):
         pg -> mongo [label="2 import, ids kept"];
         mongo -> mongo [label="3 endorsements, likes"];
         mongo -> pg [label="4 totals synced back"];
-        pg -> vec [label="5 embed text"];
+        pg -> vec [label="5 embed jobs"];
+        mongo -> vec [xlabel=<<table border="0" cellpadding="5"><tr><td>5 embed resumes</td></tr></table>>,
+                      constraint=false];
         vec -> pg [label="6 similarity + join back"];
         pg -> ui [label="7"]; dbx -> ui [label="7"]; mongo -> ui [label="7"]; vec -> ui [label="7"];
     }""", width="stretch")
