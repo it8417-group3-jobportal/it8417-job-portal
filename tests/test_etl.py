@@ -4,7 +4,7 @@ import decimal
 
 import pytest
 
-from app import db, etl
+from app import db, etl, pipeline
 from app import operational as op
 from app import warehouse as wh
 from conftest import ROOT, needs_databricks, needs_supabase
@@ -48,6 +48,29 @@ def test_sql_files_split_into_statements():
     star = etl.statements(ROOT / "databricks" / "03_refresh_star_schema.sql")
     assert len(staging) == 9 and all("CREATE OR REPLACE TABLE" in s for s in staging)
     assert len(star) == 5 and all("INSERT OVERWRITE" in s for s in star)
+    assert [etl.target(s) for s in star] == ["dim_candidate", "dim_job", "dim_source", "dim_date", "fact_application"]
+    assert etl.target(staging[0]) == "stg_person_rows" and etl.target(staging[-1]) == "etl_quality"
+
+
+def test_the_pipeline_shows_five_stages_joined_by_arrows():
+    page = pipeline.html(pipeline.idle())
+    assert page.count('<div class="pipe-step') == 5 and page.count("pipe-arrow") == 4
+    assert "Bronze" in page and "Silver" in page and "Gold" in page
+
+
+def test_the_tracker_follows_a_sync_and_marks_the_stages_that_did_not_run():
+    drawn = []
+    tracker = pipeline.Tracker(drawn.append)
+    tracker(1, "running", "connecting to Databricks")
+    tracker(1, "done", "1 row changed")
+    tracker(2, "running", "bronze_ap_company (1 of 12)")
+    assert "pipe-step running bronze" in drawn[-1] and "pipe-arrow active" in drawn[-1]
+    tracker(2, "failed", "<b>timeout</b>")
+    tracker(5, "done", "audit row saved")
+    assert [s["state"] for s in tracker.stages] == ["done", "failed", "not-run", "not-run", "done"]
+    assert drawn[-1].count("pipe-arrow passed") == 1          # the data only went from stage 1 to stage 2
+    assert "&lt;b&gt;timeout&lt;/b&gt;" in drawn[-1] and "<b>" not in drawn[-1]    # details are escaped
+    assert len(drawn) == 6                                    # drawn at the start and after every step
 
 
 @pytest.mark.live
@@ -99,15 +122,23 @@ def test_a_deleted_application_leaves_the_warehouse_after_the_next_sync():
                               (int(job.job_id),)).candidate_id)
     candidate = next(c for c in op.find_candidates("", 300).candidate_id if c not in applied)
     new_id = op.add_application(int(candidate), int(job.job_id), "Referral", 850)
+    events = []                                                 # (stage, state, detail), as the page sees them
     try:
         assert etl.state()["pending_applications"] == 1
-        assert etl.run_sync(log=quiet)["status"] == "ok"
+        assert etl.run_sync(log=quiet, progress=lambda *event: events.append(event))["status"] == "ok"
     finally:
         op.delete_application(new_id)
+    done = {stage: detail for stage, state, detail in events if state == "done"}
+    assert sorted(done) == [1, 2, 3, 4, 5] and done[5] == "audit row saved"
+    assert done[1] == "1 row, 1 table changed" and done[2] == "+1 row, 1 table copied"   # the new row and the ids
+    assert done[4] == f"{start['fact_rows']:,} → {start['fact_rows'] + 1:,} fact rows"
     assert etl.state()["deleted_applications"] == 1             # the warehouse still has it ...
     result = etl.run_sync(log=quiet)
     assert result["status"] == "ok" and result["fact_after"] == start["fact_rows"]   # ... until the next sync
     assert etl.state()["waiting"] == 0
+    events.clear()                                              # nothing changed since: silver and gold are skipped
+    assert etl.run_sync(log=quiet, progress=lambda *event: events.append(event))["message"] == "nothing to do"
+    assert [stage for stage, state, _ in events if state == "skipped"] == [3, 4]
 
 
 @pytest.mark.live

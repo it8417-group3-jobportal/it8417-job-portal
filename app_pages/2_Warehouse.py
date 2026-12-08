@@ -1,7 +1,8 @@
 """
 Warehouse page: the Databricks star schema.
 
-    * Sync now        runs the PostgreSQL -> Databricks ETL and shows the state before and after
+    * Sync now        runs the PostgreSQL -> Databricks ETL, drawn as five stages (bronze, silver,
+                      gold) while it runs, and shows the state before and after
     * source filter   agency only / partner board only / combined, for every chart and table
     * charts          applications by channel and by month
     * drill-down      pick a job category to see its jobs
@@ -10,7 +11,7 @@ Warehouse page: the Databricks star schema.
 import altair as alt
 import streamlit as st
 
-from app import etl, ui
+from app import etl, pipeline, ui
 from app import warehouse as wh
 
 ui.page_setup("Warehouse", ":material/analytics:")
@@ -41,8 +42,8 @@ def sync_state():
 # ------------------------------------------------------------------------------- Sync now
 with ui.card("sync"):
     ui.section("Sync now", ":material/sync:",
-               "Copies new and changed applications and submissions from PostgreSQL (watermark), copies changed "
-               "small tables, then rebuilds staging and refreshes the star schema.", tag="flow 1")
+               "Copies new and changed rows from PostgreSQL into bronze (watermark), then rebuilds silver "
+               "(staging) and gold (the star schema).", tag="flow 1")
     try:
         now = sync_state()
         last = st.session_state.get("last_sync")
@@ -68,25 +69,29 @@ with ui.card("sync"):
 
     st.write("")
     st.caption("A sync takes about a minute. Stay on this page until it has finished.")
-    if st.button("Sync now", type="primary", key="sync_now", icon=":material/sync:"):
-        before = now
-        with st.status("Running the ETL...", expanded=True) as box:
-            result = etl.run_sync(log=box.write)
+    pressed = st.button("Sync now", type="primary", key="sync_now", icon=":material/sync:")
+    board = st.empty()                               # the five stages, redrawn at every step of the sync
+    if pressed:
+        tracker = pipeline.Tracker(board.html)
+        result = etl.run_sync(progress=tracker)
         st.cache_data.clear()
-        st.session_state["last_sync"] = {"result": result, "before": before, "after": sync_state()}
+        st.session_state["last_sync"] = {"result": result, "stages": tracker.stages, "before": now,
+                                         "after": sync_state()}
         st.rerun()                                   # draw the page again with the new numbers
 
-    if "last_sync" in st.session_state:
-        last = st.session_state["last_sync"]
+    last = st.session_state.get("last_sync") or {}
+    board.html(pipeline.html(last.get("stages") or pipeline.idle(now)))
+    if last:
         result = last["result"]
-        if result["status"] == "ok":
-            st.success(f"Last sync finished in {result['seconds']} s.", icon=":material/check_circle:")
-        else:
-            st.error(f"Last sync failed: {result['message']}", icon=":material/error:")
-        left, right = st.columns([3, 2], gap="medium")
-        with left, st.expander("Steps of the last sync", expanded=True, icon=":material/list_alt:"):
-            for step in result["steps"]:
-                st.write(step)
+        left, right = st.columns([2, 3], gap="medium")
+        with left:
+            if result["status"] != "ok":
+                st.error(f"Last sync failed: {result['message']}", icon=":material/error:")
+            elif result["message"] == "nothing to do":
+                st.success(f"Last sync finished in {result['seconds']} s. Nothing had changed, so the warehouse "
+                           "was already up to date.", icon=":material/check_circle:")
+            else:
+                st.success(f"Last sync finished in {result['seconds']} s.", icon=":material/check_circle:")
         if last["before"] and last["after"]:
             with right:
                 st.markdown("**Before and after the last sync**")

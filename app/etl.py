@@ -9,6 +9,9 @@ Flow 1: PostgreSQL (both schemas) -> Databricks warehouse. "Sync now" runs run_s
                 schema (databricks/03_refresh_star_schema.sql).
   4. VERIFY     count both systems again and write one audit row to etl.sync_log in PostgreSQL.
 
+While it runs, the Warehouse page draws these steps as five stages: changes, bronze, silver,
+gold and check (see app/pipeline.py and the progress argument of run_sync()).
+
 Running it twice in a row copies no applications the second time, because the watermark has
 moved. Deleted rows are noticed through the bronze copies of the ids that still exist. If a sync
 stops half-way (the page was left while it ran, or an error), the next sync rebuilds staging and
@@ -132,9 +135,19 @@ def statements(path):
     return [p.strip() for p in parts if re.sub(r"--[^\n]*", "", p).strip()]
 
 
-def run_sql_file(cur, path):
-    """Run the statements of one .sql file in order, one by one."""
-    for statement in statements(path):
+def target(statement):
+    """The table a statement writes: 'INSERT OVERWRITE dim_job ...' -> 'dim_job'."""
+    found = re.search(r"\b(?:TABLE|OVERWRITE|INTO)\s+(\w+)", re.sub(r"--[^\n]*", "", statement), re.I)
+    return found.group(1) if found else ""
+
+
+def run_sql_file(cur, path, step=None):
+    """Run the statements of one .sql file in order, one by one. step(i, n, table), when given, is
+    called before each statement, so the page can show how far the file has got."""
+    parts = statements(path)
+    for i, statement in enumerate(parts, start=1):
+        if step:
+            step(i, len(parts), target(statement))
         cur.execute(statement)
 
 
@@ -180,13 +193,25 @@ def fingerprint(src):
     return rows[0][0]
 
 
-def load(cur, src, known_fingerprints):
-    """Copy one source table into bronze. Returns (rows copied, fingerprint or None)."""
+def changed_rows(src, mark):
+    """How many rows of an incremental source changed after its watermark: the rows load() will copy."""
+    _, rows = db.pg_fetch(f"select count(*) from ({src.query}) t", {"wm": mark})
+    return rows[0][0]
+
+
+def plural(n, word):
+    """'1 table', '12 tables'."""
+    return f"{n:,} {word}{'' if n == 1 else 's'}"
+
+
+def load(cur, src, known_fingerprints, print_=None):
+    """Copy one source table into bronze. Returns (rows copied, fingerprint or None). print_ is the
+    table's fingerprint when it is already known (run_sync() computes them while looking for changes)."""
     if src.watermark:
         columns, rows = db.pg_fetch(src.query, {"wm": watermark(cur, src)})
         _insert(cur, src, columns, rows, overwrite=False)    # append: bronze keeps every version
         return len(rows), None
-    print_ = fingerprint(src)
+    print_ = print_ or fingerprint(src)
     if known_fingerprints.get(src.table) == print_:
         return 0, print_                                     # unchanged since the last sync
     columns, rows = db.pg_fetch(src.query)
@@ -251,22 +276,38 @@ def _write_log(row):
 
 
 class _NothingToDo(Exception):
-    """Raised inside run_sync when there is nothing new to load."""
+    """Raised inside run_sync() when there is nothing new to load."""
 
 
-def run_sync(log=print, setup=False):
-    """Run the whole ETL once. `log` gets one line per step (the dashboard passes st.write).
-    setup=True also creates the star-schema tables (first run only)."""
+def run_sync(log=print, setup=False, progress=None):
+    """Run the whole ETL once. `log` gets one line per step (the steps are also returned).
+    setup=True also creates the star-schema tables (first run only).
+    progress(stage, state, detail), when given, follows the five stages the Warehouse page draws
+    (app/pipeline.py): 1 changes, 2 bronze, 3 silver (staging), 4 gold (star schema), 5 check
+    (audit row); state is 'running', 'done', 'skipped' or 'failed'."""
     started = time.perf_counter()
     steps = []
+    stage = 1
 
     def say(message):
-        """Keep the step for the dashboard and show it at once."""
+        """Keep the step for the result and show it at once."""
         steps.append(message)
         log(message)
 
+    def report(number, state, detail=""):
+        """Tell the page which stage is running or has finished."""
+        nonlocal stage
+        stage = number
+        if progress:
+            progress(number, state, detail)
+
+    def writing(number):
+        """The step() for run_sql_file(): stage `number` shows the table it is writing."""
+        return lambda i, n, table: report(number, "running", f"{table} ({i} of {n})")
+
     status, message, copied, before, after, refreshed = "ok", "", {}, None, None, False
     try:
+        report(1, "running", "connecting to Databricks")
         with db.dbx_cursor() as cur:
             if setup:
                 run_sql_file(cur, SQL_DIR / "01_create_star_schema.sql")
@@ -279,13 +320,23 @@ def run_sync(log=print, setup=False):
                 cur.execute(f"INSERT INTO etl_fingerprint VALUES ({sql_literal(UNFINISHED, 'STRING')}, 'yes')")
             cur.execute("SELECT count(*) FROM fact_application")
             before = cur.fetchone()[0]
+            report(1, "running", "reading the watermarks")
             marks = {s.table: watermark(cur, s) for s in SOURCES if s.watermark}
             say("1. Watermarks: applications changed after "
                 f"{marks['bronze_ap_application']:%Y-%m-%d %H:%M} UTC and submissions changed after "
                 f"{marks['bronze_pb_submission']:%Y-%m-%d %H:%M} are new.")
-            prints, skipped = {}, 0
-            for src in SOURCES:
-                copied[src.table], prints[src.table] = load(cur, src, known)
+            # what changed: rows after the watermarks, and small tables whose fingerprint is new
+            report(1, "running", "comparing the tables")
+            new_rows = sum(changed_rows(s, marks[s.table]) for s in SOURCES if s.watermark)
+            prints = {s.table: fingerprint(s) for s in SOURCES if not s.watermark}
+            new_tables = sum(known.get(t) != p for t, p in prints.items())
+            found = [plural(n, word) for n, word in ((new_rows, "row"), (new_tables, "table")) if n]
+            report(1, "done", (", ".join(found) + " changed" if found else "no changes")
+                   + ("; last sync unfinished" if unfinished else ""))
+            skipped = 0
+            for i, src in enumerate(SOURCES, start=1):
+                report(2, "running", f"{src.table} ({i} of {len(SOURCES)})")
+                copied[src.table], prints[src.table] = load(cur, src, known, prints.get(src.table))
                 skipped += 1 if prints[src.table] and copied[src.table] == 0 else 0
             small = sum(n for t, n in copied.items() if t not in ("bronze_ap_application", "bronze_pb_submission"))
             say(f"2. Extract and load: {copied['bronze_ap_application']} new or changed application(s) and "
@@ -293,28 +344,38 @@ def run_sync(log=print, setup=False):
                 f"small tables copied in full, {skipped} unchanged table(s) skipped."
                 + (" The last sync stopped before it finished, so staging and the star schema are rebuilt now."
                    if unfinished else ""))
+            appended = copied["bronze_ap_application"] + copied["bronze_pb_submission"]
+            loaded = [f"+{plural(appended, 'row')}"] * bool(appended)
+            loaded += [f"{plural(new_tables, 'table')} copied"] * bool(new_tables)
+            report(2, "done", ", ".join(loaded) or "nothing new")
             if sum(copied.values()) == 0 and not (setup or unfinished):
                 save_fingerprints(cur, prints)                       # also removes the UNFINISHED row
                 after = before
                 say("3. Nothing has changed since the last sync, so staging and the star schema are already up to date.")
+                report(3, "skipped", "already up to date")
+                report(4, "skipped", "already up to date")
                 raise _NothingToDo
-            run_sql_file(cur, SQL_DIR / "02_staging.sql")
+            run_sql_file(cur, SQL_DIR / "02_staging.sql", step=writing(3))
             cur.execute("SELECT step, rows_before, rows_after FROM etl_quality WHERE step <= 4 ORDER BY step")
             q = {step: (b, a) for step, b, a in cur.fetchall()}
             say(f"3. Transform: staging rebuilt. People {q[1][0]} -> {q[1][1]}, jobs {q[2][0]} -> {q[2][1]}, "
                 f"applications {q[3][0]} -> {q[4][1]} after removing duplicates.")
-            run_sql_file(cur, SQL_DIR / "03_refresh_star_schema.sql")
+            report(3, "done", f"{q[3][0]:,} → {q[4][1]:,} applications")
+            run_sql_file(cur, SQL_DIR / "03_refresh_star_schema.sql", step=writing(4))
             save_fingerprints(cur, prints)                           # finished: removes the UNFINISHED row
             cur.execute("SELECT count(*) FROM fact_application")
             after = cur.fetchone()[0]
             refreshed = True
+            report(4, "done", f"{before:,} → {after:,} fact rows")
     except _NothingToDo:
         message = "nothing to do"
     except Exception as exc:
-        status, message = "failed", str(exc).splitlines()[0][:300]
+        status, message = "failed", (str(exc).splitlines() or [type(exc).__name__])[0][:300]
         say(f"FAILED: {message}")
+        report(stage, "failed", message)
     seconds = round(time.perf_counter() - started, 1)
     logged = _write_log((seconds, sum(copied.values()), before, after, status, message))   # before the last messages
+    report(5, "done" if logged else "failed", "audit row saved" if logged else "audit row not saved")
     if refreshed:
         say(f"4. Load: star schema refreshed. fact_application has {after} rows (before: {before}).")
     say(f"5. Verify: finished in {seconds} s" + ("; audit row written to etl.sync_log." if logged else
