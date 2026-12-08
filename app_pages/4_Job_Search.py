@@ -25,16 +25,19 @@ if not ui.available("supabase"):
 
 @st.cache_resource(show_spinner="Loading the language model (only the first search after the dashboard starts) ...")
 def language_model():
+    """The language model, loaded once and shared by every visitor."""
     return embeddings.get_model()
 
 
 @st.cache_data(ttl=300, show_spinner="Searching ...")
 def find_jobs(text, limit, work_mode, platform, open_only):
+    """The search results; the same search within 5 minutes is not run again."""
     return search.search_jobs(text, limit, work_mode, platform, open_only)
 
 
 @st.cache_data(ttl=300, show_spinner="Asking the warehouse ...")
 def warehouse(platform, ref):
+    """The warehouse numbers of one job, kept for 5 minutes (Databricks is the slowest platform)."""
     return search.warehouse_numbers(platform, ref)
 
 

@@ -33,6 +33,7 @@ PARTNER_STAGES = ["Applied", "Phone screen", "Interview - 1st round", "Offer mad
 def schema_overview(schema):
     """One row per table: number of columns and number of rows."""
     _check_schema(schema)
+    # query_to_xml runs count(*) on every table inside this one query, so the row counts are exact
     return db.pg_query("""
         select t.table_name,
                (select count(*) from information_schema.columns c
@@ -59,11 +60,13 @@ def preview(schema, table, limit=50):
     _check_schema(schema)
     if table not in TABLES[schema]:
         raise ValueError(f"Unknown table {schema}.{table}")
+    # a table name cannot be a parameter: sql.Identifier quotes it safely
     query = sql.SQL("select * from {}.{} order by 1 desc limit %s").format(sql.Identifier(schema), sql.Identifier(table))
     return db.pg_query(query, (int(limit),))
 
 
 def job_pipeline(category=None):
+    """View v_job_pipeline, newest job first, for every category or only one."""
     if category:
         return db.pg_query("select * from agency_platform.v_job_pipeline where job_category = %s order by job_id desc",
                            (category,))
@@ -71,11 +74,13 @@ def job_pipeline(category=None):
 
 
 def application_detail(limit=200):
+    """View v_application_detail: the newest applications with their last interview."""
     return db.pg_query("select * from agency_platform.v_application_detail order by application_id desc limit %s",
                        (int(limit),))
 
 
 def vacancy_summary():
+    """View v_vacancy_summary: the submissions of every partner-board vacancy."""
     return db.pg_query("select * from partner_board.v_vacancy_summary order by vacancy_code desc")
 
 
@@ -114,6 +119,7 @@ def open_jobs():
 
 
 def find_candidates(text="", limit=50):
+    """Candidates whose name or e-mail contains the text (for the New application form)."""
     pattern = f"%{text.strip()}%"
     return db.pg_query("""
         select candidate_id, first_name || ' ' || last_name as name, email, city
@@ -129,12 +135,14 @@ def jobs_applied_by(candidate_id):
 
 
 def latest_applications(limit=10):
+    """The newest applications, so a change shows at once."""
     return db.pg_query("""
         select a.application_id, a.applied_at, a.candidate_id, a.job_id, a.status, a.source_channel
         from agency_platform.application a order by a.application_id desc limit %s""", (int(limit),))
 
 
 def latest_submissions(limit=10):
+    """The newest partner-board submissions, so a change shows at once."""
     return db.pg_query("""
         select submission_id, submitted_on, applicant_ref, vacancy_code, source_code, stage
         from partner_board.submission order by submission_id desc limit %s""", (int(limit),))
@@ -226,5 +234,6 @@ def delete_submission(submission_id):
 
 
 def _check_schema(schema):
+    """Refuse any schema that is not one of the two operational schemas."""
     if schema not in TABLES:
         raise ValueError(f"Unknown schema {schema}")

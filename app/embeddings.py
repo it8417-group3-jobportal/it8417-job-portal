@@ -33,4 +33,5 @@ def embed(texts, batch_size=64):
 
 
 def embed_one(text):
+    """One vector for one text, e.g. the words typed in the search box."""
     return embed([text])[0]

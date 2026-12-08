@@ -11,6 +11,7 @@ from app import db  # noqa: E402
 
 
 def platform_ready(name):
+    """True when the platform's settings are filled in; otherwise its live tests are skipped."""
     return not db.settings_problems(name)
 
 

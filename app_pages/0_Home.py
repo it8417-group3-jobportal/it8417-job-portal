@@ -50,6 +50,7 @@ def mongo_totals():
 
 
 def time_ago(moment):
+    """How long ago a moment was, in words: 'just now', '5 min ago', '3 h ago' or '2 days ago'."""
     minutes = int((dt.datetime.now(dt.timezone.utc) - moment).total_seconds() // 60)
     if minutes < 1:
         return "just now"
@@ -119,6 +120,7 @@ for column, (name, icon, role, platform, holds, page) in zip(st.columns(4), ROLE
 
 @st.cache_data(ttl=300, show_spinner=False)
 def operational_counts():
+    """The row counts of the six main tables of both schemas, in one query."""
     return db.pg_query("""
         select (select count(*) from agency_platform.candidate)   as candidates,
                (select count(*) from agency_platform.job_posting) as jobs,

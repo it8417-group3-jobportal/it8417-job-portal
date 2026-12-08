@@ -323,15 +323,18 @@ def random_day(start, end, recent_bias=1.6):
 
 
 def at_time(day, first_hour=7, last_hour=23):
+    """A random time on that day in Bahrain time, between first_hour and last_hour."""
     return dt.datetime(day.year, day.month, day.day, rng.randint(first_hour, last_hour), rng.randint(0, 59),
                        rng.randint(0, 59), tzinfo=BAHRAIN)
 
 
 def bahrain_phone():
+    """A random Bahrain mobile number, e.g. '+973 3456 7890'."""
     return f"+973 3{rng.randint(100, 999)} {rng.randint(1000, 9999)}"
 
 
 def years_text(years):
+    """Years of experience in words: 'less than a year', '1 year' or '5 years'."""
     return "less than a year" if years == 0 else "1 year" if years == 1 else f"{years} years"
 
 
@@ -341,6 +344,7 @@ _used_emails = set()
 
 
 def new_person(registered_from, registered_to):
+    """An invented person with a unique e-mail, a role, a resume and a registration date."""
     group = weighted([(g, share) for g, (share, *_rest) in NAMES.items()])
     _, males, females, lasts = NAMES[group]
     first = rng.choice(males if rng.random() < 0.55 else females)
@@ -362,6 +366,7 @@ def new_person(registered_from, registered_to):
 
 
 def resume_text(role, years, pref, city):
+    """A short resume summary built from the role, the years, the preferred work mode and the city."""
     skills = rng.sample(role.skills, 3)
     duty = rng.choice(role.duties)
     industry = rng.choice(list(INDUSTRY_CATEGORIES)).lower()
@@ -381,6 +386,7 @@ def resume_text(role, years, pref, city):
 
 # ============================================================================ agency_platform
 def make_companies():
+    """The agency's client companies, numbered in the order they were created."""
     rows = []
     for i, (name, industry, city, size) in enumerate(AGENCY_COMPANIES, start=1):
         created = at_time(dt.date(2024, 6, 1) + dt.timedelta(days=rng.randint(0, 200)), 8, 17)
@@ -395,6 +401,7 @@ def make_companies():
 
 
 def job_description(company, title, role, city, mode, min_years):
+    """The advert text of an agency job: duties, skills, years of experience and work mode."""
     duties = rng.sample(role.duties, 3)
     skills = rng.sample(role.skills, 4)
     team = CATEGORY_WORDS[role.category][1]
@@ -407,6 +414,8 @@ def job_description(company, title, role, city, mode, min_years):
 
 
 def make_jobs(companies, count=110):
+    """Agency job postings (Junior and Senior titles follow the years asked for), with a few messy
+    salaries."""
     jobs = []
     for _ in range(count):
         company = rng.choice(companies)
@@ -447,6 +456,7 @@ def make_jobs(companies, count=110):
 
 
 def make_candidates(people):
+    """Agency candidates from the invented people, with messy city spellings and 6 people registered twice."""
     rows = []
     for p in people:
         city = p.city
@@ -485,6 +495,8 @@ def pick_status(applied, job):
 
 
 def make_applications(candidates, jobs):
+    """5 to 17 tries per job, mostly people from the same field; a closed job usually gets one hire. 15
+    applications are saved twice."""
     apps = []
     active = [c for c in candidates if "twin_of" not in c]
     for job in jobs:
@@ -549,6 +561,7 @@ def make_applications(candidates, jobs):
 
 
 def make_interviews(apps):
+    """Interviews that match each application's status (offers and hires get more of them)."""
     rows = []
     for a in apps:
         if a.get("is_duplicate"):
@@ -598,20 +611,24 @@ def keep_interviews_before_decisions(interviews, apps):
 
 # ============================================================================ partner_board
 def messy_company_name(name):
+    """The company name as the partner board stored it: other letter case, extra spaces or a legal ending."""
     return rng.choice([name, name, name + " W.L.L.", name.upper(), name + " ", name + " Co.", name.lower(),
                        name.replace(" ", "  ", 1)])
 
 
 def messy_email(email):
+    """The e-mail as the partner board stored it: other letter case or extra spaces."""
     return rng.choice([email, email.upper(), " " + email, email.title(), email + " "])
 
 
 def messy_full_name(first, last):
+    """The full name as typed on the partner board: other letter case or order, or extra spaces."""
     return rng.choice([f"{first} {last}", f"{first} {last}".lower(), f"{last.upper()}, {first}",
                        f"{first}  {last.replace('-', ' ')}", f"{first} {last}"])
 
 
 def experience_text(years):
+    """Experience as free text, e.g. '3 yrs', '10+ years' or 'fresh graduate' (sometimes empty)."""
     if rng.random() < 0.08:
         return None
     if years == 0:
@@ -622,18 +639,21 @@ def experience_text(years):
 
 
 def location_text(city):
+    """The location as free text, e.g. 'Manama, Bahrain' or 'manama' (sometimes empty)."""
     if rng.random() < 0.04:
         return None
     return rng.choice([f"{city}, Bahrain", f"{city}, Bahrain", city.lower(), f"{city} - BH", f"{city},Bahrain"])
 
 
 def registered_text(day):
+    """The registration date as text: mostly dd/mm/yyyy, a few in ISO format."""
     if rng.random() < 0.05:
         return day.isoformat()                   # messy: a few dates in ISO format
     return day.strftime("%d/%m/%Y")
 
 
 def salary_text(low, high):
+    """The salary range as text in one of three styles, or 'Negotiable'."""
     if low is None or rng.random() < 0.10:
         return "Negotiable"
     low, high = sorted((low, high))
@@ -641,11 +661,13 @@ def salary_text(low, high):
 
 
 def remote_text(mode):
+    """The remote_allowed flag as the board's users typed it: Y, yes, N, no or empty."""
     return {"remote": rng.choice(["Y", "yes", "Y"]), "hybrid": rng.choice(["Y", "N"]),
             "onsite": rng.choice(["N", "no", "", None])}[mode]
 
 
 def vacancy_details(title, role, sector, city, mode, min_years):
+    """The partner board's own advert text for a vacancy."""
     duties = rng.sample(role.duties, 3)
     skills = rng.sample(role.skills, 4)
     remote = "Remote work possible." if mode == "remote" else f"Office based in {city}."
@@ -655,6 +677,8 @@ def vacancy_details(title, role, sector, city, mode, min_years):
 
 
 def make_vacancies(jobs, overlap_jobs):
+    """Partner vacancies: reworded copies of the agency jobs in overlap_jobs, plus 45 jobs found only on the
+    board (a few of them without details)."""
     rows = []
     for job in overlap_jobs:                                      # the SAME job as on the agency platform
         title = rng.choice([job["title"], job["title"], f"{job['title']} ({job['work_mode']})",
@@ -713,6 +737,8 @@ def make_applicants(shared_people, own_people, register_before):
 
 
 def make_submissions(applicants, vacancies, cross_pairs):
+    """Partner submissions: the same person applying to the same job on both platforms (cross_pairs), then
+    more for every vacancy. 12 are saved twice."""
     subs = []
     by_person = {a["person"].email: a for a in applicants}
     vacancy_of_job = {v["agency_job"]["job_id"]: v for v in vacancies if v["agency_job"]}
@@ -757,6 +783,8 @@ def make_submissions(applicants, vacancies, cross_pairs):
 
 # ============================================================================ SQL writing
 def sql_value(v, local_time=False):
+    """One Python value as a SQL literal. local_time=True writes a time without the +03 offset (the partner
+    board stores local time)."""
     if v is None:
         return "null"
     if isinstance(v, bool):
@@ -773,6 +801,7 @@ def sql_value(v, local_time=False):
 
 
 def insert_sql(table, columns, rows, local_time=False, batch=200):
+    """INSERT statements for the rows, 200 rows per statement."""
     parts = []
     for i in range(0, len(rows), batch):
         values = ",\n".join("(" + ", ".join(sql_value(r[c], local_time) for c in columns) + ")" for r in rows[i:i + batch])
@@ -781,6 +810,7 @@ def insert_sql(table, columns, rows, local_time=False, batch=200):
 
 
 def reset_identity(table, column):
+    """Move an identity column past the highest sample id, so a new row gets a free id."""
     return (f"select setval(pg_get_serial_sequence('{table}', '{column}'), "
             f"(select max({column}) from {table}));\n")
 
@@ -795,6 +825,7 @@ HEADER = """-- =================================================================
 
 
 def main():
+    """Make the agency data, then the partner board copies and its own data, and write the two SQL files."""
     companies = make_companies()
     agency_people = [new_person(dt.date(2024, 9, 1), dt.date(2026, 10, 31)) for _ in range(294)]
     candidates = make_candidates(agency_people)

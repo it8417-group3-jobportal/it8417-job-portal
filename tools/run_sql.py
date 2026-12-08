@@ -15,6 +15,7 @@ from app import db  # noqa: E402
 
 
 def run_file(path):
+    """Run one .sql file as one transaction and print how long it took."""
     sql = Path(path).read_text(encoding="utf-8")
     started = time.perf_counter()
     with db.pg_tx() as conn:

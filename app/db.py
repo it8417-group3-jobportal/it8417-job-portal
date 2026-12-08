@@ -39,11 +39,13 @@ REQUIRED = {
     "databricks": ["server_hostname", "http_path", "access_token"],
     "mongodb": ["uri"],
 }
+# example values left from secrets.toml.example, such as <password> or xxxx
 PLACEHOLDER = re.compile(r"<[^>]*>|xxxx|\[YOUR", re.I)
 
 
 # --------------------------------------------------------------------------- settings
 def _from_streamlit(section):
+    """The section from Streamlit's secrets (the local secrets.toml or the Streamlit Cloud Secrets box)."""
     try:
         import streamlit as st
         if section in st.secrets:
@@ -54,6 +56,8 @@ def _from_streamlit(section):
 
 
 def _from_file(section):
+    """The section read straight from .streamlit/secrets.toml, for scripts and tests that run without
+    Streamlit."""
     if SECRETS_FILE.exists():
         return dict(tomllib.loads(SECRETS_FILE.read_text(encoding="utf-8")).get(section, {}))
     return {}
@@ -192,6 +196,7 @@ def mongo_db():
 
 # --------------------------------------------------------------------------- health checks
 def check_supabase():
+    """The PostgreSQL version and whether pgvector is enabled."""
     row = pg_query("select version() as v, (select extversion from pg_extension where extname = 'vector') as pgvector")
     version = row["v"][0].split(",")[0]
     vector = row["pgvector"][0]
@@ -199,11 +204,13 @@ def check_supabase():
 
 
 def check_databricks():
+    """The catalog and schema that the warehouse connection uses."""
     row = dbx_query("select current_catalog() as cat, current_schema() as sch")
     return f"catalog {row['cat'][0]}, schema {row['sch'][0]}"
 
 
 def check_mongodb():
+    """Ping the cluster and count the collections of the database."""
     db = mongo_db()
     db.command("ping")
     return f"database {db.name}; {len(db.list_collection_names())} collection(s)"
@@ -211,6 +218,7 @@ def check_mongodb():
 
 CHECKS = {"supabase": check_supabase, "databricks": check_databricks, "mongodb": check_mongodb}
 
+# (pattern in the error text, plain-language hint) for the most common connection problems
 HINTS = [
     (r"Tenant or user not found|password authentication failed",
      "Supabase: wrong user or password. With the session pooler the user is postgres.<project-ref>."),

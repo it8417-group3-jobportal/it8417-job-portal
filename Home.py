@@ -16,10 +16,11 @@ from app import ui
 st.set_page_config(page_title="IT8417 Job Portal", page_icon=":material/work:", layout="wide")
 
 HERE = Path(__file__).resolve().parent
+# section -> its pages; a page whose file is missing is left out, and so is an empty section
 pages = {section: [st.Page(path, title=title, icon=icon, url_path=address or None, default=not address)
                    for path, title, icon, address in items if (HERE / path).exists()]
          for section, items in ui.PAGES.items()}
 pages = {section: items for section, items in pages.items() if items}
-current = st.navigation(pages, position="hidden")
+current = st.navigation(pages, position="hidden")     # hidden: ui.side_menu() draws our own menu
 ui.side_menu(pages, current)
-current.run()
+current.run()                                          # draw the chosen page
