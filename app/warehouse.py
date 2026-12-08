@@ -8,6 +8,7 @@ from app import db
 
 PLATFORMS = ["Combined", "Agency", "Partner board"]
 
+# the source filter of every query: 'Combined' keeps both platforms, otherwise only the chosen one
 _FILTER = "(:platform = 'Combined' OR s.platform = :platform)"
 
 
@@ -76,6 +77,7 @@ def quality():
 
 
 def table_counts():
+    """Rows in the fact table and in each dimension (a quick check of the star schema)."""
     return db.dbx_query("""
         SELECT 'fact_application' AS table_name, count(*) AS rows FROM fact_application
         UNION ALL SELECT 'dim_candidate', count(*) FROM dim_candidate

@@ -38,6 +38,7 @@ class Source:
     watermark: str = None    # column for incremental loads; None = copy the whole table
 
 
+# short names for the Databricks column types used in SOURCES
 S, I, TS, NTZ, D = "STRING", "INT", "TIMESTAMP", "TIMESTAMP_NTZ", "DATE"
 
 SOURCES = [
@@ -132,17 +133,21 @@ def statements(path):
 
 
 def run_sql_file(cur, path):
+    """Run the statements of one .sql file in order, one by one."""
     for statement in statements(path):
         cur.execute(statement)
 
 
 def ensure_bronze(cur):
+    """Create any missing bronze table: the source's columns plus _loaded_at."""
     for src in SOURCES:
         cols = ", ".join(f"{name} {kind}" for name, kind in src.columns.items())
         cur.execute(f"CREATE TABLE IF NOT EXISTS {src.table} ({cols}, _loaded_at TIMESTAMP)")
 
 
 def _insert(cur, src, columns, rows, overwrite):
+    """Write rows into a bronze table, 500 rows per INSERT. overwrite=True replaces the whole table (small
+    tables); otherwise the rows are added."""
     names = list(src.columns)
     position = {name: i for i, name in enumerate(columns)}     # match columns by name, not by order
     now = sql_literal(dt.datetime.now(dt.timezone.utc), "TIMESTAMP")
@@ -157,6 +162,8 @@ def _insert(cur, src, columns, rows, overwrite):
 
 
 def watermark(cur, src):
+    """The newest change already copied to bronze (the source's watermark column), or 1900-01-01 when bronze
+    is empty."""
     cur.execute(f"SELECT max({src.watermark}) FROM {src.table}")
     value = cur.fetchone()[0]
     if value is None:
@@ -209,6 +216,7 @@ def state():
         copied_applications = {int(r[0]) for r in cur.fetchall()}
         cur.execute("SELECT submission_id FROM bronze_pb_submission_ids")
         copied_submissions = {int(r[0]) for r in cur.fetchall()}
+    # no watermark yet, or one without a time zone: treat it as UTC
     app_wm = (app_wm or OLDEST).replace(tzinfo=dt.timezone.utc) if (app_wm is None or app_wm.tzinfo is None) else app_wm
     pg = db.pg_query("""
         select (select count(*) from agency_platform.application) as applications,
@@ -231,6 +239,8 @@ def state():
 
 
 def _write_log(row):
+    """Write the audit row of a sync into etl.sync_log (PostgreSQL). Returns False instead of raising, so a
+    logging problem never hides the result of the sync."""
     try:
         with db.pg_tx() as conn:
             conn.execute("""insert into etl.sync_log (seconds, rows_extracted, fact_rows_before, fact_rows_after,
@@ -251,6 +261,7 @@ def run_sync(log=print, setup=False):
     steps = []
 
     def say(message):
+        """Keep the step for the dashboard and show it at once."""
         steps.append(message)
         log(message)
 

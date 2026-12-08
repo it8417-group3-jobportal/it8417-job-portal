@@ -28,11 +28,13 @@ if not (ui.available("databricks") and ui.available("supabase")):
 
 @st.cache_data(ttl=300, show_spinner="Reading the warehouse ...")
 def read(function_name, *args):
+    """Cached call of a query function from app/warehouse.py (cleared after Sync now)."""
     return getattr(wh, function_name)(*args)
 
 
 @st.cache_data(ttl=300, show_spinner="Comparing PostgreSQL with the warehouse ...")
 def sync_state():
+    """The counts of both systems for the Sync now card (see etl.state())."""
     return etl.state()
 
 
