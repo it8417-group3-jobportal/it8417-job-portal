@@ -21,3 +21,4 @@ def test_source_filter_works_for_every_option():
         at.radio(key="platform").set_value(platform).run()
         assert not at.exception, platform
         assert not at.error, platform
+        assert [e.label for e in at.expander].count("Show the query") == 6, platform    # one per card

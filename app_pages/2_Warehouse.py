@@ -94,6 +94,12 @@ with ui.card("sync"):
                     "after": [last["after"][k] for k in ("fact_rows", "fact_agency", "fact_partner", "waiting")],
                 }, hide_index=True, width="stretch")
 
+    # the two incremental extracts (the others copy a whole table), then the star-schema refresh
+    incremental = [(f"app/etl.py · {src.table}: only the rows changed after the watermark", src.query)
+                   for src in etl.SOURCES if src.watermark]
+    ui.show_query(*incremental, "databricks/03_refresh_star_schema.sql",
+                  note="%(wm)s is the watermark: the newest change that is already in bronze.")
+
 # ------------------------------------------------------------------------------- analysis
 st.write("")
 platform = st.radio("Show applications from", wh.PLATFORMS, horizontal=True, key="platform")
@@ -112,6 +118,7 @@ try:
         st.altair_chart(bars.properties(height=440, background="transparent"), width="stretch")
         with st.expander("Show the numbers", icon=":material/table:"):
             st.dataframe(channels, hide_index=True, width="stretch")
+        ui.show_query(wh.by_channel)
     with right, ui.card("by_month"):
         ui.section("Applications per month", ":material/show_chart:",
                    "How many applications each platform received every month (query Q2).", tag="Q2")
@@ -123,6 +130,7 @@ try:
         st.altair_chart(line.properties(height=440, background="transparent"), width="stretch")
         with st.expander("Show the numbers", icon=":material/table:"):
             st.dataframe(months, hide_index=True, width="stretch")
+        ui.show_query(wh.by_month)
 
     with ui.card("drill_down"):
         ui.section("Drill down by job category", ":material/account_tree:",
@@ -133,16 +141,21 @@ try:
         category = st.selectbox("Job category", categories["job_category"].tolist(), key="wh_category")
         if category:
             st.dataframe(read("jobs_in_category", category, platform), hide_index=True, width="stretch")
+        ui.show_query(wh.by_category, wh.jobs_in_category)
 
     left, right = st.columns(2, gap="medium")
     with left, ui.card("both_platforms"):
         ui.section("Candidates on both platforms", ":material/group:",
                    "People who applied on one platform or on both (query Q4).", tag="Q4")
         st.dataframe(read("candidate_groups"), hide_index=True, width="stretch")
+        ui.show_query(wh.candidate_groups)
     with right, ui.card("quality"):
         ui.section("Data cleaning: rows before and after", ":material/cleaning_services:",
                    "Each cleaning step in staging and how many rows it removed or merged.")
         st.dataframe(read("quality"), hide_index=True, width="stretch")
+        ui.show_query(wh.quality, "databricks/02_staging.sql",
+                      note="Every Sync now runs 02_staging.sql, which cleans the data and writes these counts "
+                           "into etl_quality.")
 except Exception as exc:
     ui.show_error(exc)
 
