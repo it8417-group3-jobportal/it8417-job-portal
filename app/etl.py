@@ -10,7 +10,8 @@ Flow 1: PostgreSQL (both schemas) -> Databricks warehouse. "Sync now" runs run_s
   4. VERIFY     count both systems again and write one audit row to etl.sync_log in PostgreSQL.
 
 While it runs, the Warehouse page draws these steps as five stages: changes, bronze, silver,
-gold and check (see app/pipeline.py and the progress argument of run_sync()).
+gold and check (see app/pipeline.py and the progress argument of run_sync()). Only one sync
+runs at a time: a second one stops at once (see one_sync_at_a_time()).
 
 Running it twice in a row copies no applications the second time, because the watermark has
 moved. Deleted rows are noticed through the bronze copies of the ids that still exist. If a sync
@@ -22,6 +23,7 @@ import datetime as dt
 import decimal
 import re
 import time
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,6 +33,8 @@ SQL_DIR = Path(__file__).resolve().parents[1] / "databricks"
 BATCH = 500          # rows per INSERT statement
 OLDEST = dt.datetime(1900, 1, 1)
 UNFINISHED = "_sync_unfinished"    # row in etl_fingerprint from the start of a sync until the star schema is refreshed
+SYNC_LOCK = 8417                   # key of the PostgreSQL advisory lock that lets only one sync run at a time
+BUSY = "another sync is running; try again in a minute"
 
 
 @dataclass
@@ -279,12 +283,36 @@ class _NothingToDo(Exception):
     """Raised inside run_sync() when there is nothing new to load."""
 
 
+class _Busy(Exception):
+    """Raised by one_sync_at_a_time() while another sync runs."""
+
+
+@contextmanager
+def one_sync_at_a_time():
+    """Lets only one sync write to the warehouse at a time. Every sync uses the same PostgreSQL
+    database (the app online, the app on a laptop, the tests), so a sync holds a PostgreSQL advisory
+    lock while it runs, and a second sync raises _Busy at once instead of waiting. The lock belongs
+    to a transaction on a connection of its own, so it is freed when that transaction ends, also
+    when the app crashes."""
+    conn = db.pg_connect()
+    try:
+        conn.execute("begin")
+        if not conn.execute("select pg_try_advisory_xact_lock(%s)", (SYNC_LOCK,)).fetchone()[0]:
+            raise _Busy
+        yield
+    finally:
+        with suppress(Exception):          # a lost connection has already ended the transaction
+            conn.execute("rollback")       # ending the transaction frees the lock at once
+        conn.close()
+
+
 def run_sync(log=print, setup=False, progress=None):
     """Run the whole ETL once. `log` gets one line per step (the steps are also returned).
     setup=True also creates the star-schema tables (first run only).
     progress(stage, state, detail), when given, follows the five stages the Warehouse page draws
     (app/pipeline.py): 1 changes, 2 bronze, 3 silver (staging), 4 gold (star schema), 5 check
-    (audit row); state is 'running', 'done', 'skipped' or 'failed'."""
+    (audit row); state is 'running', 'done', 'skipped' or 'failed'.
+    While another sync runs, nothing is changed and the status is 'busy'."""
     started = time.perf_counter()
     steps = []
     stage = 1
@@ -307,8 +335,8 @@ def run_sync(log=print, setup=False, progress=None):
 
     status, message, copied, before, after, refreshed = "ok", "", {}, None, None, False
     try:
-        report(1, "running", "connecting to Databricks")
-        with db.dbx_cursor() as cur:
+        report(1, "running", "connecting to PostgreSQL and Databricks")
+        with one_sync_at_a_time(), db.dbx_cursor() as cur:        # raises _Busy while another sync runs
             if setup:
                 run_sql_file(cur, SQL_DIR / "01_create_star_schema.sql")
             ensure_bronze(cur)
@@ -367,6 +395,10 @@ def run_sync(log=print, setup=False, progress=None):
             after = cur.fetchone()[0]
             refreshed = True
             report(4, "done", f"{before:,} → {after:,} fact rows")
+    except _Busy:
+        say(f"Busy: {BUSY}.")
+        return {"status": "busy", "message": BUSY, "seconds": round(time.perf_counter() - started, 1),
+                "copied": {}, "fact_before": None, "fact_after": None, "steps": steps}
     except _NothingToDo:
         message = "nothing to do"
     except Exception as exc:

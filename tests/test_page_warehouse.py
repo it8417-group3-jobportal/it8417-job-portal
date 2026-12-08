@@ -1,6 +1,7 @@
 """The Warehouse page must run without errors, with or without live connections."""
 from streamlit.testing.v1 import AppTest
 
+from app import etl
 from conftest import ROOT, needs_databricks, needs_supabase
 
 
@@ -26,3 +27,13 @@ def test_source_filter_works_for_every_option():
         assert not at.exception, platform
         assert not at.error, platform
         assert [e.label for e in at.expander].count("Show the query") == 6, platform    # one per card
+
+
+@needs_databricks
+@needs_supabase
+def test_sync_now_says_so_while_another_sync_runs():
+    at = run_page()
+    with etl.one_sync_at_a_time():                  # another sync is running
+        at.button(key="sync_now").click().run()
+    assert not at.exception and "last_sync" not in at.session_state
+    assert any("Another sync is running" in w.value for w in at.warning)

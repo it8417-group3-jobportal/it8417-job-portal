@@ -71,16 +71,22 @@ with ui.card("sync"):
     st.caption("A sync takes about a minute. Stay on this page until it has finished.")
     pressed = st.button("Sync now", type="primary", key="sync_now", icon=":material/sync:")
     board = st.empty()                               # the five stages, redrawn at every step of the sync
+    busy = False
     if pressed:
         tracker = pipeline.Tracker(board.html)
         result = etl.run_sync(progress=tracker)
-        st.cache_data.clear()
-        st.session_state["last_sync"] = {"result": result, "stages": tracker.stages, "before": now,
-                                         "after": sync_state()}
-        st.rerun()                                   # draw the page again with the new numbers
+        busy = result["status"] == "busy"            # another sync was running, so this one changed nothing
+        if not busy:
+            st.cache_data.clear()
+            st.session_state["last_sync"] = {"result": result, "stages": tracker.stages, "before": now,
+                                             "after": sync_state()}
+            st.rerun()                               # draw the page again with the new numbers
 
     last = st.session_state.get("last_sync") or {}
     board.html(pipeline.html(last.get("stages") or pipeline.idle(now)))
+    if busy:
+        st.warning("Another sync is running at the moment, so this one did not start. Wait about a minute, "
+                   "then press Sync now again.", icon=":material/hourglass_top:")
     if last:
         result = last["result"]
         left, right = st.columns([2, 3], gap="medium")

@@ -141,8 +141,8 @@ python databricks\run_etl.py --setup
 `match_vacancies.py` finds the partner vacancies that are the same job as an agency posting.
 `run_etl.py --setup` creates the star schema and loads everything. After that,
 `python databricks\run_etl.py` or the **Sync now** button on the Warehouse page copies only new,
-changed and deleted rows. `databricks\04_analytical_queries.sql` has the analytical queries for
-the Databricks SQL Editor.
+changed and deleted rows. Only one sync runs at a time: a second one stops at once and says so.
+`databricks\04_analytical_queries.sql` has the analytical queries for the Databricks SQL Editor.
 
 </details>
 

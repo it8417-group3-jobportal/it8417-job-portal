@@ -61,7 +61,7 @@ def test_the_pipeline_shows_five_stages_joined_by_arrows():
 def test_the_tracker_follows_a_sync_and_marks_the_stages_that_did_not_run():
     drawn = []
     tracker = pipeline.Tracker(drawn.append)
-    tracker(1, "running", "connecting to Databricks")
+    tracker(1, "running", "connecting to PostgreSQL and Databricks")
     tracker(1, "done", "1 row changed")
     tracker(2, "running", "bronze_ap_company (1 of 12)")
     assert "pipe-step running bronze" in drawn[-1] and "pipe-arrow active" in drawn[-1]
@@ -71,6 +71,16 @@ def test_the_tracker_follows_a_sync_and_marks_the_stages_that_did_not_run():
     assert drawn[-1].count("pipe-arrow passed") == 1          # the data only went from stage 1 to stage 2
     assert "&lt;b&gt;timeout&lt;/b&gt;" in drawn[-1] and "<b>" not in drawn[-1]    # details are escaped
     assert len(drawn) == 6                                    # drawn at the start and after every step
+
+
+def test_a_sync_that_cannot_reach_postgresql_fails_with_the_reason(monkeypatch):
+    def unreachable():
+        raise OSError("PostgreSQL cannot be reached")
+    monkeypatch.setattr(db, "pg_connect", unreachable)
+    events = []
+    result = etl.run_sync(log=quiet, progress=lambda *event: events.append(event))
+    assert result["status"] == "failed" and result["message"] == "PostgreSQL cannot be reached"
+    assert events[-2:] == [(1, "failed", "PostgreSQL cannot be reached"), (5, "failed", "audit row not saved")]
 
 
 @pytest.mark.live
@@ -153,3 +163,13 @@ def test_a_sync_that_stopped_half_way_is_finished_by_the_next_one():
     assert result["status"] == "ok" and result["message"] != "nothing to do"
     assert any("rebuilt now" in step for step in result["steps"])
     assert not etl.state()["unfinished"]
+
+
+@pytest.mark.live
+@needs_supabase
+def test_only_one_sync_runs_at_a_time():
+    with etl.one_sync_at_a_time():                  # a sync that is running holds the lock ...
+        result = etl.run_sync(log=quiet)            # ... so a second one stops at once and changes nothing
+    assert result["status"] == "busy" and result["copied"] == {} and result["steps"] == [f"Busy: {etl.BUSY}."]
+    with etl.one_sync_at_a_time():                  # free again as soon as the first one has finished
+        pass
