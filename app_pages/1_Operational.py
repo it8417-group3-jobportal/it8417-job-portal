@@ -161,7 +161,8 @@ with ui.card("changes"):
                     elif job is None:
                         st.warning("Choose an open job first.", icon=":material/info:")
                     else:
-                        new_id = op.add_application(candidate.candidate_id, job.job_id, channel, salary or None)
+                        with st.spinner("Saving the application ..."):
+                            new_id = op.add_application(candidate.candidate_id, job.job_id, channel, salary or None)
                         changed(f"Application {new_id} saved for candidate {candidate.candidate_id} "
                                 f"and job {job.job_id}. Its id is already filled in on the Update status "
                                 "and Delete application tabs.", fill={"upd_id": new_id, "del_id": new_id})
@@ -186,7 +187,8 @@ with ui.card("changes"):
                     st.warning("Type the application id first.", icon=":material/info:")
                 else:
                     try:
-                        op.update_application_status(app_id, status)
+                        with st.spinner("Updating the status ..."):
+                            op.update_application_status(app_id, status)
                         changed(f"Application {app_id} is now '{status}'.")
                     except ValueError as exc:
                         st.error(str(exc))
@@ -207,7 +209,8 @@ with ui.card("changes"):
                     st.warning("Tick the box to confirm.", icon=":material/info:")
                 else:
                     try:
-                        op.delete_application(del_id)
+                        with st.spinner("Deleting the application ..."):
+                            op.delete_application(del_id)
                         changed(f"Application {del_id} deleted.", untick=("del_sure",))
                     except ValueError as exc:
                         st.error(str(exc))
@@ -225,7 +228,8 @@ with ui.card("changes"):
             stage = right.selectbox("Stage (free text on this platform)", op.PARTNER_STAGES)
             if st.form_submit_button("Save submission", type="primary", icon=":material/save:"):
                 try:
-                    new_id = op.add_submission(ref.strip(), code.strip(), source, stage)
+                    with st.spinner("Saving the submission ..."):
+                        new_id = op.add_submission(ref.strip(), code.strip(), source, stage)
                     changed(f"Submission {new_id} saved on the partner board. Its id is already filled in "
                             "below, so you can delete it again.", fill={"del_sub_id": new_id})
                 except ValueError as exc:
@@ -246,7 +250,8 @@ with ui.card("changes"):
                     st.warning("Tick the box to confirm.", icon=":material/info:")
                 else:
                     try:
-                        op.delete_submission(sub_id)
+                        with st.spinner("Deleting the submission ..."):
+                            op.delete_submission(sub_id)
                         changed(f"Submission {sub_id} deleted.", untick=("del_sub_sure",))
                     except ValueError as exc:
                         st.error(str(exc))
