@@ -45,6 +45,7 @@ def plan(cursor):
 
 
 def main():
+    """Keep exactly the indexes in INDEXES, then print the plan MongoDB picks for each dashboard query."""
     mongo = db.mongo_db()
     for collection, indexes in INDEXES.items():
         wanted = {"_id_"} | {name for _, name in indexes}

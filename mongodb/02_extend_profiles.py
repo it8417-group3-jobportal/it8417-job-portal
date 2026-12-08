@@ -52,6 +52,7 @@ RECRUITERS = ["Noora Al-Mansoori", "Hamad Salman", "Priya Nair", "Fatema Jaffar"
 
 
 def when():
+    """A random moment in the sample period (START to END)."""
     return START + dt.timedelta(seconds=rng.randint(0, int((END - START).total_seconds())))
 
 
@@ -79,6 +80,8 @@ def skills_of(resume):
 
 
 def endorsements_for(profile, registered):
+    """0 to 5 random endorsements of the person's own skills, oldest first, never dated before they
+    registered."""
     skills = skills_of(profile.get("resume_summary"))
     result = []
     for number in range(rng.choice([0, 1, 1, 2, 2, 3, 3, 4, 5])):
@@ -93,6 +96,7 @@ def endorsements_for(profile, registered):
 
 
 def main():
+    """Extend the profiles that are not extended yet, add the recruiter notes once, then print the totals."""
     mongo = db.mongo_db()
     registered = {int(r.candidate_id): naive_utc(r.registered_at) for r in db.pg_query(
         "select candidate_id, registered_at from agency_platform.candidate").itertuples()}
@@ -101,6 +105,7 @@ def main():
     for profile in profiles:
         endorsements = endorsements_for(profile, registered[profile["_id"]])
         average = sum(e["rating"] for e in endorsements) / len(endorsements) if endorsements else 0
+        # people with better ratings tend to get more likes
         likes = max(0, int(rng.gauss(4 + 3 * average, 4)))
         operations.append(UpdateOne({"_id": profile["_id"]},
                                     {"$set": {"endorsements": endorsements, "profile_likes": likes,

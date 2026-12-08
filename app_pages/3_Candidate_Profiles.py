@@ -38,11 +38,13 @@ def remember(message, icon=":material/check_circle:"):
 
 
 def changed(message, icon=":material/check_circle:"):
+    """Keep the message (see remember()) and draw the page again at once."""
     remember(message, icon)
     st.rerun()
 
 
 def stars(rating):
+    """A 1 to 5 rating as five stars, e.g. 4 -> four full stars and one empty one."""
     rating = max(0, min(5, int(rating or 0)))
     return "★" * rating + "☆" * (5 - rating)
 
@@ -80,6 +82,7 @@ def save_note(candidate_id):
 
 @st.cache_data(ttl=300, show_spinner=False)
 def all_jobs():
+    """Every agency job for the 'Best candidates for a job' list, kept for 5 minutes."""
     return op.job_pipeline()
 
 

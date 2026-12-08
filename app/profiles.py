@@ -25,14 +25,17 @@ RELATIONS = ["recruiter", "former manager", "colleague", "client"]
 
 
 def _profiles():
+    """The candidate_profiles collection."""
     return db.mongo_db()["candidate_profiles"]
 
 
 def _notes():
+    """The recruiter_notes collection."""
     return db.mongo_db()["recruiter_notes"]
 
 
 def _check_candidate(candidate_id):
+    """Refuse a candidate that does not exist in PostgreSQL (MongoDB has no foreign keys)."""
     found = db.pg_query("select 1 from agency_platform.candidate where candidate_id = %s", (int(candidate_id),))
     if found.empty:
         raise ValueError(f"Candidate {candidate_id} does not exist in PostgreSQL.")
@@ -40,6 +43,7 @@ def _check_candidate(candidate_id):
 
 # --------------------------------------------------------------------------- read
 def profile(candidate_id):
+    """One whole profile; its _id is the PostgreSQL candidate_id."""
     return _profiles().find_one({"_id": int(candidate_id)})
 
 
@@ -54,12 +58,14 @@ def search_profiles(text="", limit=50):
 
 
 def notes_for(candidate_id):
+    """The notes about one candidate, newest first (served by the candidate_newest_first index)."""
     cursor = _notes().find({"candidate_id": int(candidate_id)}).sort("created_at", -1)
     return pd.DataFrame([{"note_id": str(n["_id"]), "created_at": n["created_at"], "recruiter": n["recruiter"],
                           "note": n["note"], "tags": ", ".join(n.get("tags", []))} for n in cursor])
 
 
 def counts():
+    """The totals at the top of the page: profiles, endorsements, likes and notes."""
     totals = list(_profiles().aggregate([{"$group": {
         "_id": None, "profiles": {"$sum": 1},
         "endorsements": {"$sum": {"$size": {"$ifNull": ["$endorsements", []]}}},
@@ -116,6 +122,7 @@ def like_profile(candidate_id, step=1):
 
 
 def unlike_profile(candidate_id):
+    """UPDATE: remove one like (never below zero)."""
     return like_profile(candidate_id, step=-1)
 
 
@@ -134,12 +141,14 @@ def add_note(candidate_id, recruiter, note, tags=(), job_id=None):
 
 
 def update_note_tags(note_id, tags):
+    """UPDATE: replace the tags of one note ($set). Returns 1 when the note changed."""
     from bson import ObjectId
     return _notes().update_one({"_id": ObjectId(note_id)},
                                {"$set": {"tags": [t.strip().lower() for t in tags if t.strip()]}}).modified_count
 
 
 def delete_note(note_id):
+    """DELETE one note. Returns 1 when it was found."""
     from bson import ObjectId
     return _notes().delete_one({"_id": ObjectId(note_id)}).deleted_count
 
@@ -215,6 +224,7 @@ def sync_counts_to_postgres():
 def best_candidates(job_id, limit=5):
     """The candidates whose resume summary is closest in meaning to the job (cosine distance in
     pgvector), joined to PostgreSQL and enriched with endorsements and likes from MongoDB."""
+    # twice the rows asked for, because people registered twice are dropped below
     found = db.pg_query("""
         select c.candidate_id, c.first_name || ' ' || c.last_name as name, lower(trim(c.email)) as email,
                initcap(trim(c.city)) as city, c.years_experience,

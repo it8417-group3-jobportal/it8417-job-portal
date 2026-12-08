@@ -21,6 +21,7 @@ from app import db  # noqa: E402
 
 
 def main():
+    """Copy the core fields of every candidate (upsert: a new profile is added, an existing one refreshed)."""
     rows = db.pg_query("""
         select candidate_id, first_name || ' ' || last_name as name, resume_summary
         from agency_platform.candidate order by candidate_id""")
