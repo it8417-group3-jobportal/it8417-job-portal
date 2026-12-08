@@ -51,7 +51,9 @@ def stars(rating):
 
 def save_endorsement(candidate_id, name):
     """Form callback. After a mistake the typed text stays and the reason is shown. After saving,
-    the text boxes are emptied and the new endorsement is chosen in the remove list."""
+    the text boxes are emptied and the new endorsement is chosen in the remove list. (A callback runs
+    before the page is drawn, so a toast shows that it is working instead of a spinner.)"""
+    st.toast("Saving the endorsement ...", icon=":material/hourglass_top:")
     s = st.session_state
     try:
         new_id = pr.add_endorsement(candidate_id, s.get("end_name"), s.get("end_relation"), s.get("end_skill"),
@@ -67,6 +69,7 @@ def save_endorsement(candidate_id, name):
 
 def save_note(candidate_id):
     """Form callback, like save_endorsement."""
+    st.toast("Saving the note ...", icon=":material/hourglass_top:")
     s = st.session_state
     try:
         new_id = pr.add_note(candidate_id, s.get("note_recruiter"), s.get("note_text"),
@@ -141,12 +144,14 @@ with ui.card("profile"):
             like_col, unlike_col, count_col = st.columns([1, 1, 1.4])
             try:
                 if like_col.button("Like", key="like", type="primary", icon=":material/thumb_up:", width="stretch"):
-                    changed(f"Liked. {doc['name']} now has {pr.like_profile(doc['_id'])} likes.",
-                            ":material/thumb_up:")
+                    with st.spinner("Saving the like ..."):
+                        total = pr.like_profile(doc["_id"])
+                    changed(f"Liked. {doc['name']} now has {total} likes.", ":material/thumb_up:")
                 if unlike_col.button("Unlike", key="unlike", icon=":material/thumb_down:", width="stretch",
                                      disabled=likes == 0, help="No likes to remove yet." if likes == 0 else None):
-                    changed(f"Like removed. {doc['name']} now has {pr.unlike_profile(doc['_id'])} likes.",
-                            ":material/thumb_down:")
+                    with st.spinner("Removing the like ..."):
+                        total = pr.unlike_profile(doc["_id"])
+                    changed(f"Like removed. {doc['name']} now has {total} likes.", ":material/thumb_down:")
             except ValueError as exc:
                 changed(str(exc), ":material/info:")
             except Exception as exc:
@@ -189,7 +194,8 @@ if doc is not None:
             if r2.button("Remove", key="remove_endorsement", icon=":material/delete:", width="stretch",
                          disabled=pick is None):
                 try:
-                    pr.remove_endorsement(doc["_id"], pick)
+                    with st.spinner("Removing the endorsement ..."):
+                        pr.remove_endorsement(doc["_id"], pick)
                     changed("Endorsement removed.", ":material/delete:")
                 except Exception as exc:
                     ui.show_error(exc)
@@ -225,7 +231,8 @@ if doc is not None:
             if d2.button("Delete note", key="delete_note", icon=":material/delete:", width="stretch",
                          disabled=to_delete is None):
                 try:
-                    pr.delete_note(to_delete)
+                    with st.spinner("Deleting the note ..."):
+                        pr.delete_note(to_delete)
                     changed("Note deleted.", ":material/delete:")
                 except Exception as exc:
                     ui.show_error(exc)
@@ -257,7 +264,8 @@ with ui.card("sync_back"):
                "(endorsement_count, profile_likes). Only changed rows are updated.", tag="flow 4")
     if st.button("Sync counts to PostgreSQL", key="sync_back", type="primary", icon=":material/sync:"):
         try:
-            st.session_state["sync_back_result"] = pr.sync_counts_to_postgres()
+            with st.spinner("Writing the counts to PostgreSQL ..."):
+                st.session_state["sync_back_result"] = pr.sync_counts_to_postgres()
             st.cache_data.clear()                 # the other pages read the candidate table again
         except Exception as exc:
             ui.show_error(exc)
