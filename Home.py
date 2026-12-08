@@ -14,6 +14,8 @@ import streamlit as st
 from app import ui
 
 st.set_page_config(page_title="IT8417 Job Portal", page_icon=":material/work:", layout="wide")
+# an unexpected error shows only its type on the page, never the code around it (the details go to the log)
+st.set_option("client.showErrorDetails", "type")
 
 HERE = Path(__file__).resolve().parent
 # section -> its pages; a page whose file is missing is left out, and so is an empty section
