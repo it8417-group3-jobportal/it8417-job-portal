@@ -7,14 +7,19 @@ from app import operational as op
 from conftest import ROOT, needs_supabase
 
 
-def run_page(path):
-    return AppTest.from_file(str(ROOT / path), default_timeout=120).run()
+def run_page(path, queries=False):
+    """Run one page; queries=True turns on 'Show queries' (the switch in the side menu)."""
+    at = AppTest.from_file(str(ROOT / path), default_timeout=120)
+    if queries:
+        at.session_state["show_queries"] = True
+    return at.run()
 
 
 def test_home_page_runs():
     at = run_page("Home.py")
     assert not at.exception
     assert "Job Portal" in at.title[0].value
+    assert at.toggle(key="show_queries").value is False          # the query boxes are hidden at the start
 
 
 def test_operational_page_runs():
@@ -24,7 +29,7 @@ def test_operational_page_runs():
 
 @needs_supabase
 def test_operational_page_switches_schemas():
-    at = run_page("app_pages/1_Operational.py")
+    at = run_page("app_pages/1_Operational.py", queries=True)
     boxes = {"partner_board": 7, "Compare both schemas": 7, "agency_platform": 8}   # 4 of them on the change tabs
     for view in ["partner_board", "Compare both schemas", "agency_platform"]:
         at.radio(key="schema_view").set_value(view).run()

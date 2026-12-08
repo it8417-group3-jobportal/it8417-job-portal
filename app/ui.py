@@ -49,7 +49,7 @@ def page_setup(title, icon):
 
 def side_menu(pages, current):
     """Brand and page links at the top of the side menu (pages: section -> list of st.Page);
-    the page that is open now is marked."""
+    the page that is open now is marked. Under them, the 'Show queries' switch (off at the start)."""
     with st.sidebar:
         with st.container(key="brand"):
             st.html('<div class="brand"><div class="brand-tile"><span class="brand-icon">work</span></div><div>'
@@ -60,6 +60,9 @@ def side_menu(pages, current):
             for page in items:
                 with st.container(key="menu_active" if page.url_path == current.url_path else None):
                     st.page_link(page, label=page.title, icon=page.icon, width="stretch")
+        st.html('<div class="menu-section">Options</div>')
+        st.toggle("Show queries", key="show_queries",
+                  help="Adds a 'Show the query' box under each table with the SQL or code behind it.")
 
 
 def hero(title, subtitle, icon, chips=()):
@@ -162,7 +165,10 @@ def show_query(*sources, view=None, note=None):
                        what really runs (MongoDB or mixed functions show their Python code)
         'x/y.sql'      a whole SQL file of the project
         (title, sql)   a ready SQL text
-    view= adds the definition of a view from sql/05_views_and_queries.sql."""
+    view= adds the definition of a view from sql/05_views_and_queries.sql.
+    The boxes appear only while 'Show queries' is switched on in the side menu."""
+    if not st.session_state.get("show_queries"):
+        return
     blocks = [(f"sql/05_views_and_queries.sql · {view}", "sql", view_sql(view))] if view else []
     for source in sources:
         if callable(source):

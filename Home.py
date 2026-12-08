@@ -3,7 +3,8 @@ IT8417 Job Portal: the start file of the dashboard.
 
     streamlit run Home.py
 
-It builds the side menu (brand, sections and page links with icons) and opens the chosen page.
+It builds the side menu (brand, sections, page links with icons and the Show queries switch)
+and opens the chosen page.
 The pages themselves are in the app_pages/ folder; the menu is listed in app/ui.py (PAGES).
 A page only appears in the menu when its file exists.
 """

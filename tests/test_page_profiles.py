@@ -7,8 +7,12 @@ from app import db
 from conftest import ROOT, needs_mongodb, needs_supabase
 
 
-def run_page():
-    return AppTest.from_file(str(ROOT / "app_pages" / "3_Candidate_Profiles.py"), default_timeout=300).run()
+def run_page(queries=False):
+    """Run the page; queries=True turns on 'Show queries' (the switch in the side menu)."""
+    at = AppTest.from_file(str(ROOT / "app_pages" / "3_Candidate_Profiles.py"), default_timeout=300)
+    if queries:
+        at.session_state["show_queries"] = True
+    return at.run()
 
 
 def likes_in(messages):
@@ -26,7 +30,7 @@ def test_the_chosen_candidate_stays_chosen_after_like_and_unlike():
     profiles = db.mongo_db()["candidate_profiles"]
     likes_before = {d["_id"]: d.get("profile_likes", 0) for d in profiles.find({}, {"profile_likes": 1})}
     try:
-        at = run_page()
+        at = run_page(queries=True)
         assert [e.label for e in at.expander].count("Show the query") == 7               # one per card
         at.selectbox(key="profile_pick").select_index(2).run()      # not the most liked person at the top
         chosen = at.selectbox(key="profile_pick").value

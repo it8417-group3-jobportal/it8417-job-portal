@@ -52,11 +52,23 @@ def test_views_come_from_sql_05_with_their_comment():
         assert body.endswith(";") and body.count(";") == 1                # the whole view and nothing more
 
 
-def test_a_box_shows_each_source_under_its_file_name():
-    at = AppTest.from_string("""
+BOX = """
 from app import ui, warehouse as wh
 ui.show_query(wh.by_channel, "databricks/03_refresh_star_schema.sql", view="agency_platform.v_job_pipeline")
-""").run()
+"""
+
+
+def test_the_boxes_appear_only_while_the_switch_is_on():
+    at = AppTest.from_string(BOX).run()
+    assert not at.exception and len(at.expander) == 0          # 'Show queries' is off at the start
+    at.session_state["show_queries"] = True
+    assert len(at.run().expander) == 1
+
+
+def test_a_box_shows_each_source_under_its_file_name():
+    at = AppTest.from_string(BOX)
+    at.session_state["show_queries"] = True
+    at.run()
     assert not at.exception
     box = at.expander[0]
     assert box.label == "Show the query" and len(box.code) == 3
