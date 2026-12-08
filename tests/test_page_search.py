@@ -20,5 +20,7 @@ def test_search_box_and_filters_change_the_results():
     assert len(first) == 10 and "Data" in first.title.iloc[0]
     at.radio(key="search_mode").set_value("remote").run()
     assert (at.dataframe[0].value.work_mode == "remote").all()
+    at.text_input(key="job_query").input("fghdsjhghfdjshkhfkjfewjkj").run()
+    assert "close in meaning" in at.info[0].value and len(at.dataframe[0].value) > 0   # the nearest jobs stay
     at.text_input(key="job_query").input("x").run()
     assert not at.exception and "three letters" in at.warning[0].value

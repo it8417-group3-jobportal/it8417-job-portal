@@ -16,6 +16,10 @@ WORK_MODES = ["any", "remote", "hybrid", "onsite"]
 EXAMPLES = ["remote data analyst role with Python", "help customers on the phone",
             "move goods and plan deliveries", "design screens for mobile apps", "cloud engineer who knows AWS"]
 
+# Below this best similarity no job is close in meaning: random letters score 0.10 to 0.25 and
+# real job searches 0.37 or more. The page still shows the nearest jobs, with a note.
+WEAK_MATCH = 0.30
+
 # the board stores some company names in capitals or small letters only
 PARTNER_COMPANY = """case when v.company_name in (upper(v.company_name), lower(v.company_name))
                 then initcap(trim(v.company_name)) else trim(v.company_name) end"""
@@ -89,6 +93,11 @@ def search_jobs(text, limit=10, work_mode="any", platform="Both platforms", open
                                      "limit": int(limit)})
     found["similarity"] = found["similarity"].astype(float)
     return found
+
+
+def weak_match(results):
+    """True when even the best result is not close in meaning to the search text."""
+    return not results.empty and results["similarity"].max() < WEAK_MATCH
 
 
 def job_details(platform, ref):

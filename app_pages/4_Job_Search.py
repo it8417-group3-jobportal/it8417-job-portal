@@ -52,7 +52,7 @@ def show_details(pick):
                     f":material/location_on: {pick.city}, {pick.work_mode}  \n"
                     f":material/payments: {pick.salary}")
         st.caption(f"Posted {job['posted']}, closing {job['closing']}")
-        st.write(job["description"])
+        st.write(job["description"] or "No description on this vacancy.")      # 2 partner vacancies have none
     with right:
         st.markdown("**:material/database: PostgreSQL: applications as they are stored**")
         st.dataframe(stages, hide_index=True, width="stretch")
@@ -111,6 +111,10 @@ if results is not None and results.empty:
     st.info("No job matches these filters. Try another work mode or untick 'Open jobs only'.",
             icon=":material/search_off:")
 elif results is not None:
+    if search.weak_match(results):
+        st.info("None of these jobs is close in meaning to your words, so they are only the nearest ones. "
+                "Try describing the job in a few words, for example 'help customers on the phone'.",
+                icon=":material/help:")
     with ui.card("results"):
         ui.section(f"{len(results)} best matches", ":material/format_list_numbered:",
                    "Best match first. A job advertised on both platforms is listed once, with its partner-board "

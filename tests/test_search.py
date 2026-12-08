@@ -1,4 +1,5 @@
 """Tests for app/search.py: input checks (offline) and the semantic search with its joins (live)."""
+import pandas as pd
 import pytest
 
 from app import search
@@ -26,6 +27,17 @@ def test_results_are_ranked_and_a_data_job_comes_first():
     assert list(found.similarity) == sorted(found.similarity, reverse=True)
     assert "Data" in found.title.iloc[0]
     assert set(found.platform) <= {"Agency", "Partner board"}
+
+
+def test_an_empty_result_is_not_a_weak_match():
+    assert not search.weak_match(pd.DataFrame({"similarity": []}))
+
+
+@pytest.mark.live
+@needs_supabase
+def test_random_letters_give_only_weak_matches():
+    assert search.weak_match(search.search_jobs("fghdsjhghfdjshkhfkjfewjkj"))
+    assert not search.weak_match(search.search_jobs("help customers on the phone"))
 
 
 @pytest.mark.live
