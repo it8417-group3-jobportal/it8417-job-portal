@@ -1,5 +1,11 @@
 """Shared look and helpers for every dashboard page: page set-up, page header, cards, side menu,
-live connection status and errors. The colours and styles are in app/style.css."""
+live connection status, errors and the 'Show the query' boxes. The colours and styles are in
+app/style.css."""
+import ast
+import functools
+import inspect
+import re
+import textwrap
 from html import escape
 from pathlib import Path
 
@@ -24,6 +30,14 @@ PAGES = {
 }
 
 STYLE = Path(__file__).with_name("style.css")
+ROOT = Path(__file__).resolve().parents[1]
+VIEWS_FILE = ROOT / "sql" / "05_views_and_queries.sql"
+
+# Calls that send SQL (the SQL is their first argument) and calls that query MongoDB.
+SQL_CALLS = {"pg_query", "pg_fetch", "dbx_query", "execute", "executemany"}
+MONGO_CALLS = {"find", "find_one", "find_one_and_update", "aggregate", "count_documents",
+               "insert_one", "update_one", "delete_one"}
+PLACEHOLDER = re.compile(r"%s|%\(\w+\)s|(?<![:\w]):[a-z_]+")      # %s, %(name)s or :name, not ::casts
 
 
 def page_setup(title, icon):
@@ -102,6 +116,7 @@ def platform_status(name):
 
 
 def available(name):
+    """True when the platform answered its last health check."""
     return platform_status(name)[0]
 
 
@@ -135,5 +150,94 @@ def show_error(exc):
 
 
 def not_available(name):
+    """The message shown instead of a part of a page whose platform is not connected."""
     st.warning(f"{PLATFORMS[name]} is not connected, so this part of the page is switched off. "
                f"Check .streamlit/secrets.toml and press 'Re-check connections'.", icon=":material/cloud_off:")
+
+
+# ------------------------------------------------------------------------------- Show the query
+def show_query(*sources, view=None, note=None):
+    """A closed 'Show the query' box under a table, with the code behind it. Each source is
+        a function     its SQL, read from the function the page calls, so the box always shows
+                       what really runs (MongoDB or mixed functions show their Python code)
+        'x/y.sql'      a whole SQL file of the project
+        (title, sql)   a ready SQL text
+    view= adds the definition of a view from sql/05_views_and_queries.sql."""
+    blocks = [(f"sql/05_views_and_queries.sql · {view}", "sql", view_sql(view))] if view else []
+    for source in sources:
+        if callable(source):
+            blocks.append((f"{source_file(source)} · {source.__name__}()", *code_of(source)))
+        elif isinstance(source, str):
+            blocks.append((source, "sql", (ROOT / source).read_text(encoding="utf-8").strip()))
+        else:
+            blocks.append((source[0], "sql", _tidy(source[1]).rstrip(";") + ";"))
+    with st.expander("Show the query", icon=":material/code:"):
+        for title, language, text in blocks:
+            st.caption(title)
+            # long SQL lines wrap; Python keeps its lines, because its indentation shows the structure
+            options = {"language": language, "wrap_lines": language == "sql"}
+            if text.count("\n") > 30:                     # long files scroll inside the box
+                options["height"] = 420
+            st.code(text, **options)
+        if note:
+            st.caption(note)
+        elif any(language == "sql" and PLACEHOLDER.search(text) for _, language, text in blocks):
+            st.caption("%s, %(name)s and :name are placeholders: the values are sent separately as "
+                       "parameters, never pasted into the SQL.")
+
+
+@functools.cache
+def code_of(function):
+    """('sql', the SQL statements of a function, in order) or ('python', its whole code) when it
+    uses MongoDB or builds its SQL in another way (e.g. a table name quoted with sql.Identifier)."""
+    source = textwrap.dedent(inspect.getsource(function))
+    calls = sorted((node for node in ast.walk(ast.parse(source))
+                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)),
+                   key=lambda node: (node.lineno, node.col_offset))
+    if not any(call.func.attr in MONGO_CALLS for call in calls):
+        texts = [_value(call.args[0], function.__globals__) for call in calls
+                 if call.func.attr in SQL_CALLS and call.args]
+        if texts and None not in texts:
+            return "sql", "\n\n".join(_tidy(text) + ";" for text in texts)
+    return "python", source.strip()
+
+
+def _value(node, names):
+    """The text of a string in the code, also an f-string or strings joined with +, where a name
+    is a text constant of the module (e.g. _FILTER). None when it cannot be known before running."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Name):
+        value = names.get(node.id)
+        return value if isinstance(value, str) else None
+    if isinstance(node, ast.FormattedValue):
+        return _value(node.value, names) if node.format_spec is None and node.conversion == -1 else None
+    if isinstance(node, ast.JoinedStr):
+        parts = [_value(part, names) for part in node.values]
+        return None if None in parts else "".join(parts)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _value(node.left, names), _value(node.right, names)
+        return None if None in (left, right) else left + right
+    return None
+
+
+def _tidy(sql):
+    """SQL as it was written, without the Python indentation (the first line may start right
+    after the quotes). %% is how psycopg writes a plain %."""
+    first, _, rest = sql.strip("\n").partition("\n")
+    text = textwrap.dedent(sql.strip("\n")) if first[:1].isspace() else first + "\n" + textwrap.dedent(rest)
+    return text.strip().replace("%%", "%")
+
+
+@functools.cache
+def view_sql(view):
+    """The definition of a view in sql/05_views_and_queries.sql, with the comment above it."""
+    found = re.search(rf"^(?:--[^\n]*\n)*create or replace view {re.escape(view)} as\b.*?;",
+                      VIEWS_FILE.read_text(encoding="utf-8"), re.M | re.S)
+    return found.group(0) if found else f"-- {view} is defined in sql/05_views_and_queries.sql"
+
+
+def source_file(function):
+    """The function's file inside the project, e.g. app/warehouse.py."""
+    path = Path(inspect.getsourcefile(function)).resolve()
+    return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name

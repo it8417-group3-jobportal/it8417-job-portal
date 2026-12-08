@@ -59,10 +59,12 @@ try:
         with left, ui.card("tables"):
             ui.section(f"Tables in {view}", ":material/table_chart:", "Columns and rows of each table.")
             st.dataframe(read("schema_overview", view), hide_index=True, width="stretch")
+            ui.show_query(op.schema_overview)
         with right, ui.card("preview"):
             ui.section("Table preview", ":material/visibility:", "The newest 50 rows of the chosen table.")
             table = st.selectbox("Table", op.TABLES[view], key=f"table_{view}")
             st.dataframe(read("preview", view, table, 50), hide_index=True, width="stretch", height=280)
+            ui.show_query(op.preview)
 
         if view == "agency_platform":
             with ui.card("pipeline"):
@@ -72,10 +74,12 @@ try:
                 category = st.selectbox("Job category", categories, key="op_category")
                 st.dataframe(read("job_pipeline", None if category == "All" else category),
                              hide_index=True, width="stretch")
+                ui.show_query(op.job_pipeline, view="agency_platform.v_job_pipeline")
             with ui.card("application_detail"):
                 ui.section("Latest applications with their last interview", ":material/event_note:",
                            "View v_application_detail.", tag="view")
                 st.dataframe(read("application_detail", 100), hide_index=True, width="stretch", height=300)
+                ui.show_query(op.application_detail, view="agency_platform.v_application_detail")
         else:
             with ui.card("vacancies"):
                 ui.section("Submissions per vacancy", ":material/assignment:",
@@ -83,6 +87,7 @@ try:
                            "company is read from the vacancy row, and the free-text stage is grouped with pattern "
                            "matching.", tag="view")
                 st.dataframe(read("vacancy_summary"), hide_index=True, width="stretch")
+                ui.show_query(op.vacancy_summary, view="partner_board.v_vacancy_summary")
     else:
         with ui.card("structures"):
             ui.section("Same entities, different structures", ":material/compare_arrows:",
@@ -94,6 +99,7 @@ try:
             with p_col:
                 st.markdown("**partner_board**: denormalised, text keys and free text")
                 st.dataframe(read("table_columns", "partner_board"), hide_index=True, width="stretch", height=360)
+            ui.show_query(op.table_columns)
         people, jobs = read("people_on_both"), read("jobs_on_both")
         left, right = st.columns(2, gap="medium")
         with left, ui.card("people"):
@@ -101,10 +107,12 @@ try:
                        "Matched on the e-mail after removing spaces and letter case: the only key both schemas "
                        "share. The warehouse merges these people into one dim_candidate row.", tag="query C")
             st.dataframe(people, hide_index=True, width="stretch", height=250)
+            ui.show_query(op.people_on_both)
         with right, ui.card("jobs"):
             ui.section(f"{len(jobs)} agency jobs were also advertised on the partner board", ":material/work_history:",
                        "Matched on the normalised company name, city, title and posting date.", tag="query D")
             st.dataframe(jobs, hide_index=True, width="stretch", height=250)
+            ui.show_query(op.jobs_on_both)
 except Exception as exc:
     ui.show_error(exc)
 
@@ -163,6 +171,7 @@ with ui.card("changes"):
             ui.show_error(exc)
         st.markdown("**Newest applications**")
         st.dataframe(read("latest_applications", 8), hide_index=True, width="stretch")
+        ui.show_query(op.add_application, note="The three checks and the insert run in one transaction.")
 
     with update_tab:
         with st.form("update_status"):
@@ -183,6 +192,8 @@ with ui.card("changes"):
                         st.error(str(exc))
                     except Exception as exc:
                         ui.show_error(exc)
+        ui.show_query(op.update_application_status,
+                      note="The insert only runs when the new status is 'interview', in the same transaction.")
 
     with delete_tab:
         with st.form("delete_application"):
@@ -202,6 +213,8 @@ with ui.card("changes"):
                         st.error(str(exc))
                     except Exception as exc:
                         ui.show_error(exc)
+        ui.show_query(op.delete_application,
+                      note="Its interviews are deleted with it by the foreign key (ON DELETE CASCADE).")
 
     with partner_tab:
         with st.form("new_submission"):
@@ -239,5 +252,6 @@ with ui.card("changes"):
                         st.error(str(exc))
                     except Exception as exc:
                         ui.show_error(exc)
+        ui.show_query(op.add_submission, op.delete_submission)
 
 ui.page_end()

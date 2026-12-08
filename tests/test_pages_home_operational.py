@@ -25,10 +25,13 @@ def test_operational_page_runs():
 @needs_supabase
 def test_operational_page_switches_schemas():
     at = run_page("app_pages/1_Operational.py")
+    boxes = {"partner_board": 7, "Compare both schemas": 7, "agency_platform": 8}   # 4 of them on the change tabs
     for view in ["partner_board", "Compare both schemas", "agency_platform"]:
         at.radio(key="schema_view").set_value(view).run()
         assert not at.exception, view
         assert not at.error, view
+        shown = [e for e in at.expander if e.label == "Show the query"]
+        assert len(shown) == boxes[view] and all(e.code for e in shown), view
 
 
 def button(at, label):

@@ -126,6 +126,8 @@ elif results is not None:
                                                           width="small"),
             "ref": "job / vacancy", "work_mode": "work mode", "applications": "applied",
             "also_on_partner_board": "partner copy"})
+        ui.show_query(search.search_jobs, note="%(vector)s is your search text as 384 numbers. <=> is the cosine "
+                                               "distance in pgvector, so similarity = 1 - distance.")
     with ui.card("details"):
         ui.section("One job in detail", ":material/work:",
                    "The chosen job from all four roles: PostgreSQL, the warehouse and MongoDB.")
@@ -133,5 +135,8 @@ elif results is not None:
                               format_func=lambda r: f"{r.title} at {r.company} ({r.platform} {r.ref}, "
                                                     f"similarity {r.similarity:.3f})")
         show_details(choice)
+        ui.show_query(search.job_details, search.warehouse_numbers, search.notes_for_job,
+                      note="job_details() runs the first two queries for an agency job and the last two for a "
+                           "partner-board vacancy.")
 
 ui.page_end()
