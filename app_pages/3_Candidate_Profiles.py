@@ -22,7 +22,7 @@ ui.hero("Candidate profiles",
         "MongoDB Atlas: each profile was copied from PostgreSQL with its id, then extended with endorsements, "
         "likes and recruiter notes that exist only here.",
         ":material/badge:",
-        chips=["MongoDB Atlas M0", "candidate_profiles", "recruiter_notes", "4 indexes"])
+        chips=["MongoDB Atlas M0", "candidate_profiles", "recruiter_notes", "3 indexes"])
 
 if not (ui.available("mongodb") and ui.available("supabase")):
     ui.not_available("mongodb" if not ui.available("mongodb") else "supabase")
@@ -155,6 +155,7 @@ with ui.card("profile"):
                               for e in endorsements], hide_index=True, width="stretch")
             else:
                 st.caption("No endorsements yet.")
+    ui.show_query(pr.search_profiles, pr.profile, pr.like_profile)
 
 if doc is not None:
     left, right = st.columns(2, gap="medium")
@@ -189,6 +190,7 @@ if doc is not None:
                     changed("Endorsement removed.", ":material/delete:")
                 except Exception as exc:
                     ui.show_error(exc)
+        ui.show_query(pr.add_endorsement, pr.remove_endorsement)
 
     with right, ui.card("notes"):
         ui.section("Recruiter notes", ":material/sticky_note_2:",
@@ -224,6 +226,7 @@ if doc is not None:
                     changed("Note deleted.", ":material/delete:")
                 except Exception as exc:
                     ui.show_error(exc)
+        ui.show_query(pr.notes_for, pr.add_note, pr.delete_note)
 
 # ------------------------------------------------------------------------------- aggregations
 left, right = st.columns(2, gap="medium")
@@ -234,6 +237,7 @@ with left, ui.card("top_rated"):
         st.dataframe(pr.top_rated(), hide_index=True, width="stretch")
     except Exception as exc:
         ui.show_error(exc)
+    ui.show_query(pr.top_rated)
 with right, ui.card("skills"):
     ui.section("Most endorsed skills", ":material/trending_up:",
                "How often each skill was endorsed and its average rating.", tag="aggregation")
@@ -241,6 +245,7 @@ with right, ui.card("skills"):
         st.dataframe(pr.skills_summary(8), hide_index=True, width="stretch")
     except Exception as exc:
         ui.show_error(exc)
+    ui.show_query(pr.skills_summary)
 
 # ------------------------------------------------------------------------------- flow 4
 with ui.card("sync_back"):
@@ -259,6 +264,7 @@ with ui.card("sync_back"):
         st.dataframe({"": ["endorsements in PostgreSQL", "likes in PostgreSQL"],
                       "before": [r["before"]["endorsements"], r["before"]["likes"]],
                       "after": [r["after"]["endorsements"], r["after"]["likes"]]}, hide_index=True, width="content")
+    ui.show_query(pr.sync_counts_to_postgres)
 
 # ------------------------------------------------------------------------------- vector search
 with ui.card("best"):
@@ -278,5 +284,6 @@ with ui.card("best"):
                                                               format="%.3f", width="small")})
     except Exception as exc:
         ui.show_error(exc)
+    ui.show_query(pr.best_candidates)
 
 ui.page_end()

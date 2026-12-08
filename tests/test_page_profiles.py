@@ -27,6 +27,7 @@ def test_the_chosen_candidate_stays_chosen_after_like_and_unlike():
     likes_before = {d["_id"]: d.get("profile_likes", 0) for d in profiles.find({}, {"profile_likes": 1})}
     try:
         at = run_page()
+        assert [e.label for e in at.expander].count("Show the query") == 7               # one per card
         at.selectbox(key="profile_pick").select_index(2).run()      # not the most liked person at the top
         chosen = at.selectbox(key="profile_pick").value
         at.button(key="like").click().run()
