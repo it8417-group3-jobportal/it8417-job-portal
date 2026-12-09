@@ -55,7 +55,8 @@ def html(stages):
             f'<div class="pipe-what">{what}</div>'
             f'<div class="pipe-detail">{escape(detail).replace("_", "_<wbr>")}</div>'     # long names wrap at _
             f'<div class="pipe-time">{seconds}</div></div>')
-    return '<div class="pipeline">' + "".join(parts) + "</div>"
+    # pipe-frame lets style.css size the boxes by the width of the card, not of the window
+    return '<div class="pipe-frame"><div class="pipeline">' + "".join(parts) + "</div></div>"
 
 
 class Tracker:

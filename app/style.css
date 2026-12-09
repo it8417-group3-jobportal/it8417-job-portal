@@ -298,10 +298,41 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
 @keyframes pipe-spin { to { transform: rotate(360deg); } }
 @keyframes pipe-shine { to { transform: translateX(260%); } }
 @keyframes pipe-nudge { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
-@media (max-width: 900px) {                 /* narrow screens: the stages go down the page */
-    .pipeline { flex-direction: column; }
-    .pipe-arrow { transform: rotate(90deg); }
+/* The boxes follow the width of the Sync now card, not of the window (the side menu takes room too).
+   Wide card: as above. Medium: the title goes under the number. Narrow: one stage per line, going down. */
+.pipe-frame { container: pipeline / inline-size; }
+@container pipeline (max-width: 899px) {
+    .pipe-top { flex-wrap: wrap; row-gap: 0.3rem; }
+    .pipe-title { order: 3; flex-basis: 100%; }
+}
+@container pipeline (max-width: 719px) {
+    .pipeline { flex-direction: column; gap: 0.3rem; }
+    .pipe-step {
+        flex: 0 0 auto;                            /* full height in the column (flex 1 1 0 would squash it) */
+        display: grid;
+        grid-template-columns: auto 5.6rem 6.6rem minmax(0, 1fr) auto auto;
+        grid-template-areas: "num title what detail time icon";
+        align-items: center;
+        column-gap: 0.6rem;
+        padding: 0.65rem 0.9rem 0.6rem 0.9rem;
+    }
+    .pipe-top { display: contents; }
+    .pipe-top > span { position: relative; }       /* the text stays above the shine */
+    .pipe-num { grid-area: num; }
+    .pipe-title { grid-area: title; order: 0; }
+    .pipe-state { grid-area: icon; }
+    .pipe-what { grid-area: what; margin: 0; }
+    .pipe-detail { grid-area: detail; min-height: 0; }
+    .pipe-time { grid-area: time; min-height: 0; margin: 0; }
+    .pipe-arrow { transform: rotate(90deg); width: 1.35rem; height: 1.35rem; font-size: 0.9rem; }
     .pipe-arrow.active { animation: none; }
+}
+@container pipeline (max-width: 419px) {         /* phones: the detail goes on a second line */
+    .pipe-step {
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        grid-template-areas: "num title what icon" "num detail detail time";
+        row-gap: 0.2rem;
+    }
 }
 
 /* ---------------------------------------------------------------- side menu */

@@ -55,6 +55,7 @@ def test_sql_files_split_into_statements():
 def test_the_pipeline_shows_five_stages_joined_by_arrows():
     page = pipeline.html(pipeline.idle())
     assert page.count('<div class="pipe-step') == 5 and page.count("pipe-arrow") == 4
+    assert page.startswith('<div class="pipe-frame">')       # style.css sizes the boxes by this frame
     assert "Bronze" in page and "Silver" in page and "Gold" in page
 
 
